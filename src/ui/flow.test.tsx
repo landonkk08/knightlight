@@ -87,6 +87,23 @@ describe('AnalyzingScreen', () => {
   });
 });
 
+test('AnalyzingScreen: an engine crash part-way shows a message instead of hanging', async () => {
+  let n = 0;
+  const engine = {
+    terminate: vi.fn(),
+    async analyze(fen: string): Promise<PositionEval> {
+      if (++n === 3) throw new Error('The analysis engine stopped unexpectedly: out of memory');
+      const m = new Chess(fen).moves({ verbose: true })[0];
+      return { lines: [{ move: m.lan, score: { kind: 'cp', value: 0 } }] };
+    },
+  } as Engine;
+  const onDone = vi.fn();
+  render(<AnalyzingScreen game={game} onDone={onDone} onCancel={vi.fn()} engineFactory={async () => engine} />);
+  expect(await screen.findByRole('alert')).toHaveTextContent('The analysis engine stopped part-way. Go back and open the game again.');
+  expect(onDone).not.toHaveBeenCalled();
+  expect(engine.terminate).toHaveBeenCalled();
+});
+
 describe('App', () => {
   afterEach(() => vi.unstubAllGlobals());
 

@@ -13,7 +13,7 @@ type Props = {
 
 export function AnalyzingScreen({ game, onDone, onCancel, engineFactory = createStockfish }: Props) {
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<null | 'start' | 'midway'>(null);
   // Keep the latest callbacks without restarting the analysis when they change.
   const onDoneRef = useRef(onDone);
   const factoryRef = useRef(engineFactory);
@@ -34,7 +34,7 @@ export function AnalyzingScreen({ game, onDone, onCancel, engineFactory = create
       try {
         engine = await factoryRef.current();
       } catch {
-        if (!controller.signal.aborted) setFailed(true);
+        if (!controller.signal.aborted) setFailed('start');
         return;
       }
       if (controller.signal.aborted) {
@@ -54,7 +54,7 @@ export function AnalyzingScreen({ game, onDone, onCancel, engineFactory = create
       } catch (e) {
         if (controller.signal.aborted || (e as Error).name === 'AbortError') return;
         stop();
-        setFailed(true);
+        setFailed('midway');
       }
     })();
 
@@ -75,7 +75,9 @@ export function AnalyzingScreen({ game, onDone, onCancel, engineFactory = create
       </p>
       {failed ? (
         <p role="alert" className="error">
-          The analysis engine couldn't start. Try reloading the page.
+          {failed === 'start'
+            ? "The analysis engine couldn't start. Try reloading the page."
+            : 'The analysis engine stopped part-way. Go back and open the game again.'}
         </p>
       ) : (
         <div className="stack">
@@ -94,7 +96,7 @@ export function AnalyzingScreen({ game, onDone, onCancel, engineFactory = create
       )}
       <div className="stack">
         <button className="button" onClick={onCancel}>
-          Cancel
+          {failed ? 'Back to games' : 'Cancel'}
         </button>
       </div>
     </main>

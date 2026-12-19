@@ -9,16 +9,32 @@ export interface Engine {
 
 export type StockfishOptions = { movetimeMs?: number; workerUrl?: string };
 
+/** Extra time allowed beyond the move time before a silent engine counts as stopped. */
+const SILENCE_GRACE_MS = 5000;
+
 /** Starts Stockfish in a Web Worker and resolves once it is ready for positions. */
 export function createStockfish(opts: StockfishOptions = {}): Promise<Engine> {
   const movetimeMs = opts.movetimeMs ?? 400;
   const worker = new Worker(opts.workerUrl ?? '/engine/stockfish.js');
   let listener: ((line: string) => void) | null = null;
   let terminated = false;
+  let ready = false;
+  let crashed: Error | null = null;
+  // Settles the analysis in progress (if any) with an error.
+  let failCurrent: ((e: Error) => void) | null = null;
+  let rejectStartup: ((e: Error) => void) | null = null;
 
   worker.onmessage = (ev: MessageEvent) => {
     const text = String(ev.data);
     for (const line of text.split('\n')) if (line && listener) listener(line);
+  };
+  worker.onerror = (e: ErrorEvent) => {
+    if (!ready) {
+      rejectStartup?.(new Error(`The analysis engine couldn't start: ${e.message ?? 'unknown error'}`));
+      return;
+    }
+    crashed = new Error(`The analysis engine stopped unexpectedly: ${e.message ?? 'unknown error'}`);
+    failCurrent?.(crashed);
   };
   const send = (cmd: string) => worker.postMessage(cmd);
 
@@ -39,8 +55,21 @@ export function createStockfish(opts: StockfishOptions = {}): Promise<Engine> {
     analyze(fen: string) {
       const run = () =>
         new Promise<PositionEval>((resolve, reject) => {
-          if (terminated) return reject(new Error('Engine stopped'));
+          if (terminated) return reject(new Error('The analysis engine stopped'));
+          if (crashed) return reject(crashed);
           const best = new Map<number, InfoLine>();
+          const finish = (result: { ok: PositionEval } | { err: Error }) => {
+            clearTimeout(timer);
+            listener = null;
+            failCurrent = null;
+            if ('ok' in result) resolve(result.ok);
+            else reject(result.err);
+          };
+          const timer = setTimeout(() => {
+            crashed = new Error('The analysis engine stopped responding');
+            finish({ err: crashed });
+          }, movetimeMs * 10 + SILENCE_GRACE_MS);
+          failCurrent = (err) => finish({ err });
           listener = (line) => {
             const info = parseInfo(line);
             if (info) {
@@ -49,12 +78,11 @@ export function createStockfish(opts: StockfishOptions = {}): Promise<Engine> {
               return;
             }
             if (line.startsWith('bestmove')) {
-              listener = null;
               const lines: EngineLine[] = [...best.entries()]
                 .sort(([a], [b]) => a - b)
                 .slice(0, 2)
                 .map(([, i]) => ({ move: i.pv[0], score: i.score }));
-              resolve({ lines });
+              finish({ ok: { lines } });
             }
           };
           send(`position fen ${fen}`);
@@ -66,23 +94,25 @@ export function createStockfish(opts: StockfishOptions = {}): Promise<Engine> {
     },
     terminate() {
       terminated = true;
+      failCurrent?.(new Error('The analysis engine stopped'));
       listener = null;
       worker.terminate();
     },
   };
 
   return new Promise<Engine>((resolve, reject) => {
-    worker.onerror = (e) => reject(new Error(`The analysis engine couldn't start: ${e.message ?? 'unknown error'}`));
+    rejectStartup = reject;
     (async () => {
       const uciok = waitFor('uciok');
       send('uci');
       await uciok;
       send('setoption name MultiPV value 2');
       send('ucinewgame');
-      const ready = waitFor('readyok');
+      const readyok = waitFor('readyok');
       send('isready');
-      await ready;
-      worker.onerror = null;
+      await readyok;
+      ready = true;
+      rejectStartup = null;
       resolve(engine);
     })().catch(reject);
   });
