@@ -187,6 +187,8 @@ Sacrifice rule: piece value p=1, n=3, b=3, r=5, q=9, k=∞. The moved piece (wor
 - Consumes: `ParsedGame`, `Ply` (Task 3). `Engine` (Task 5). `gradeMove`, `winPct`, `negate` (Task 4).
 - Produces:
   - `type MoveReview = { ply: Ply; grade: Grade | null /* null for opponent moves */; bestMoveUci: string | null; bestMoveSan: string | null; winBefore: number; winAfter: number /* mover POV */; whiteWinAfter: number /* for the eval bar */ }`
+  - *(Added 2026-12-19)* `MoveReview` also has `opponentVerdict: OpponentVerdict | null` (set only on opponent moves) and `bestReplyUci: string | null` / `bestReplySan: string | null` (set only on opponent moves: the top engine move in the position after their move, i.e. the owner's best reply).
+  - `type OpponentVerdict = 'strong' | 'solid' | 'slip' | 'mistake'` and `verdictFor(g: Grade): OpponentVerdict`: brilliant/great → strong; best/excellent/good → solid; inaccuracy → slip; mistake/blunder/missedWin → mistake. The opponent's move is graded with `gradeMove` from their side.
   - `type GameAnalysis = { reviews: MoveReview[]; whiteWinStart: number }`
   - `analyzeGame(game: ParsedGame, myColor: 'w'|'b', engine: Engine, onProgress: (done: number, total: number) => void, signal?: AbortSignal): Promise<GameAnalysis>`: evaluates each distinct position (`plies.length + 1`) in order. Terminal positions (chess.js `isCheckmate()` / `isStalemate()`) are not sent to the engine. On abort it stops after the current position and rejects with `DOMException('Aborted','AbortError')`.
   - `countGrades(a: GameAnalysis): Record<Grade, number>` (graded moves only)
@@ -199,9 +201,46 @@ Sacrifice rule: piece value p=1, n=3, b=3, r=5, q=9, k=∞. The moved piece (wor
   - Aborting after the first `onProgress` → rejects with `AbortError`, and no further engine calls.
   - `countGrades` sums correctly over the canned result.
   - When the played move is the best move, `bestMoveSan` is still set, but the UI decides whether to show it (Task 8).
+  - *(Added)* An opponent move that the fake engine scores as losing 30 points → `opponentVerdict 'mistake'`, and `bestReplySan` is the SAN of the canned top move in the position after it. The owner's moves have `opponentVerdict === null` and `bestReplySan === null`. `verdictFor` maps all 9 grades as listed.
 - [ ] **Step 2:** Run `npm test -- analyzeGame`. Expected: FAIL.
 - [ ] **Step 3:** Implement.
 - [ ] **Step 4:** Run the tests. Expected: PASS.
+- [ ] **Step 5:** Ask the owner, then commit.
+
+---
+
+### Task 6b: Threat sentences for opponent moves (added 2026-12-19)
+
+**Files:**
+- Create: `src/analysis/threats.ts`
+- Modify: `src/analysis/sacrifice.ts` (extract the shared "in danger" check)
+- Test: `src/analysis/threats.test.ts`
+
+**Interfaces:**
+- Consumes: `Ply` (Task 3).
+- Produces:
+  - `isInDanger(chess: Chess, square: Square, owner: Color): boolean`: the piece on `square` is attacked by the other side, and either the cheapest attacker is worth less than it, or it has no defenders. Exported from `sacrifice.ts`, and `isSacrifice` uses it.
+  - `describeThreats(ply: Ply): string[]`: for a move by the opponent (the owner is the other color). At most 2 sentences, taken from this list in priority order:
+    1. `It threatens checkmate.`: the owner is not in check, and with the turn handed back to the opponent (flip the side to move in `fenAfter`, clear en passant), some opponent move gives checkmate.
+    2. `It puts your king in check.`
+    3. `It takes your {piece} on {square}.`: `ply.captured`.
+    4. `It's a fork: it attacks your {A} and {B} at once.`: the moved piece attacks ≥ 2 owner pieces that are each the king, or worth ≥ 3 and in danger. A and B are the two most valuable (king first).
+    5. `Your {piece} on {square} is now under attack.`: the most valuable owner piece (not the king, not already named in a fork) that is in danger after the move but wasn't before.
+    6. `Their {piece} on {square} can be taken.`: `isSacrifice(fenAfter, ply)` is true for their move.
+  - Piece names: pawn, knight, bishop, rook, queen, king.
+
+- [ ] **Step 1: Write failing tests** (one hand-built FEN per sentence, plus):
+  - A quiet developing move → `[]`.
+  - A move that both checks and forks (e.g. a knight fork of king and rook) → `['It puts your king in check.', "It's a fork: it attacks your king and rook at once."]` (cap of 2, priority order).
+  - Scholar's-mate setup (`Qh5` + `Bc4` aiming at f7) → contains `It threatens checkmate.`
+  - Capture: `It takes your bishop on c4.`
+  - A piece newly attacked by a pawn → `Your knight on f6 is now under attack.`
+  - A piece that was already attacked before the move is not reported again.
+  - A knight moved to a square a pawn attacks → `Their knight on e5 can be taken.`
+  - The existing `isSacrifice` tests still pass after the refactor.
+- [ ] **Step 2:** Run `npm test -- threats`. Expected: FAIL.
+- [ ] **Step 3:** Implement.
+- [ ] **Step 4:** Run `npm test`. Expected: all PASS.
 - [ ] **Step 5:** Ask the owner, then commit.
 
 ---
@@ -241,7 +280,7 @@ Sacrifice rule: piece value p=1, n=3, b=3, r=5, q=9, k=∞. The moved piece (wor
   - Board: `react-chessboard` with `options={{ position, boardOrientation: myColor, allowDragging: false, allowDrawingArrows: false, squareStyles, arrows }}`. The last move's from/to squares are yellow. The board normally shows `fenAfter` of the current move. When the current move is the owner's and its grade isn't best/great/brilliant, the FeedbackBox has a "Show better move" toggle. While it's on, the board shows `fenBefore` with a blue arrow (`color: 'rgb(47,129,247)'`) from the better move's from-square to its to-square. The arrow only makes sense on the position before the move. The toggle is on by default for Inaccuracy, Mistake, Blunder and Missed win, and resets on every move change.
   - EvalBar: the white share = `whiteWinAfter` of the current move (or `whiteWinStart`), flipped when the owner is Black.
   - MoveList: move pairs. A grade dot appears only on the owner's moves, the current move is highlighted, and clicking a move sets `current`.
-  - FeedbackBox: for the owner's moves, `{moveNo}{'.'|'…'} {san}` + grade badge. "Better: {bestMoveSan}" (not shown for best/great/brilliant). "Win chance {winBefore}% → {winAfter}%". "{timeSpent}s spent · {formatClock(clockAfter)} left". For the opponent's moves: just the san and "Opponent's move".
+  - FeedbackBox: for the owner's moves, `{moveNo}{'.'|'…'} {san}` + grade badge. "Better: {bestMoveSan}" (not shown for best/great/brilliant). "Win chance {winBefore}% → {winAfter}%". "{timeSpent}s spent · {formatClock(clockAfter)} left". For the opponent's moves *(changed 2026-12-19)*: `{moveNo}{'.'|'…'} {san}`, the verdict label (`Strong move by your opponent` / `Solid move, little change` / `Small slip by your opponent` / `Opponent's mistake: a chance for you`), up to 2 sentences from `describeThreats(ply)` (Task 6b), and `Your best reply: {bestReplySan}`. The board shows `fenAfter` with a blue arrow for the best reply (`bestReplyUci`) while a "Show best reply" toggle is on (default on).
   - GameSummaryBar: `vs {opponent} · {Blitz 5|0} · {Win|Loss|Draw}`, plus a badge count for each grade with count > 0.
   - Navigation: buttons ⏮ ◀ ▶ ⏭ with `aria-label`s "Start", "Previous move", "Next move", "End". `ArrowLeft`/`ArrowRight` on `window` do the same.
   - Layout: board column + side panel at ≥ 768px. Below that, stack: summary, board + eval bar, feedback, move list, nav.

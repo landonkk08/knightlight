@@ -1,0 +1,130 @@
+import { Chess } from 'chess.js';
+import type { ParsedGame, Ply } from '../game/parseGame';
+import type { Engine } from '../engine/engine';
+import { ALL_GRADES, type Grade, type PositionEval } from './types';
+import { gradeMove } from './grade';
+import { winPct, negate } from './winChance';
+
+export type MoveReview = {
+  ply: Ply;
+  /** null for the opponent's moves */
+  grade: Grade | null;
+  bestMoveUci: string | null;
+  bestMoveSan: string | null;
+  /** Mover's win chance before the move, assuming best play. */
+  winBefore: number;
+  /** Mover's win chance after the move actually played. */
+  winAfter: number;
+  /** White's win chance after the move, for the eval bar. */
+  whiteWinAfter: number;
+  /** Opponent moves only: how good their move was, as a simple label. */
+  opponentVerdict: OpponentVerdict | null;
+  /** Opponent moves only: the player's best reply in the position after it. */
+  bestReplyUci: string | null;
+  bestReplySan: string | null;
+};
+
+export type OpponentVerdict = 'strong' | 'solid' | 'slip' | 'mistake';
+
+export function verdictFor(g: Grade): OpponentVerdict {
+  switch (g) {
+    case 'brilliant':
+    case 'great':
+      return 'strong';
+    case 'best':
+    case 'excellent':
+    case 'good':
+      return 'solid';
+    case 'inaccuracy':
+      return 'slip';
+    default:
+      return 'mistake';
+  }
+}
+
+export type GameAnalysis = { reviews: MoveReview[]; whiteWinStart: number };
+
+function terminalOf(fen: string): PositionEval['terminal'] {
+  const c = new Chess(fen);
+  if (c.isCheckmate()) return 'checkmate';
+  if (c.isStalemate()) return 'stalemate';
+  return undefined;
+}
+
+/** Win chance for the side to move in this position. */
+function sideToMoveWin(e: PositionEval): number {
+  if (e.terminal === 'checkmate') return 0;
+  if (e.terminal === 'stalemate' || e.lines.length === 0) return 50;
+  return winPct(e.lines[0].score);
+}
+
+function whiteWin(fen: string, e: PositionEval): number {
+  const stm = sideToMoveWin(e);
+  return fen.split(' ')[1] === 'w' ? stm : 100 - stm;
+}
+
+function toSan(fen: string, uci: string): string | null {
+  try {
+    const c = new Chess(fen);
+    return c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }).san;
+  } catch {
+    return null;
+  }
+}
+
+function abortError() {
+  return new DOMException('Aborted', 'AbortError');
+}
+
+export async function analyzeGame(
+  game: ParsedGame,
+  myColor: 'w' | 'b',
+  engine: Engine,
+  onProgress: (done: number, total: number) => void,
+  signal?: AbortSignal,
+): Promise<GameAnalysis> {
+  const fens = [game.startFen, ...game.plies.map((p) => p.fenAfter)];
+  const total = fens.length;
+  const evals: PositionEval[] = [];
+
+  for (let i = 0; i < fens.length; i++) {
+    if (signal?.aborted) throw abortError();
+    const terminal = terminalOf(fens[i]);
+    evals.push(terminal ? { lines: [], terminal } : await engine.analyze(fens[i]));
+    if (signal?.aborted) throw abortError();
+    onProgress(i + 1, total);
+  }
+  if (signal?.aborted) throw abortError();
+
+  const reviews: MoveReview[] = game.plies.map((ply, i) => {
+    const before = evals[i];
+    const after = evals[i + 1];
+    const bestMoveUci = before.lines[0]?.move ?? null;
+    const grade = gradeMove({ before, after, playedUci: ply.uci, fenAfter: ply.fenAfter, ply });
+    const mine = ply.color === myColor;
+    const bestReplyUci = mine ? null : (after.lines[0]?.move ?? null);
+    const winBefore = sideToMoveWin(before);
+    const winAfter =
+      after.terminal === 'checkmate' ? 100 : after.terminal === 'stalemate' || after.lines.length === 0 ? 50 : winPct(negate(after.lines[0].score));
+    return {
+      ply,
+      grade: mine ? grade : null,
+      bestMoveUci,
+      bestMoveSan: bestMoveUci ? toSan(ply.fenBefore, bestMoveUci) : null,
+      winBefore,
+      winAfter,
+      whiteWinAfter: whiteWin(ply.fenAfter, after),
+      opponentVerdict: mine ? null : verdictFor(grade),
+      bestReplyUci,
+      bestReplySan: bestReplyUci ? toSan(ply.fenAfter, bestReplyUci) : null,
+    };
+  });
+
+  return { reviews, whiteWinStart: whiteWin(game.startFen, evals[0]) };
+}
+
+export function countGrades(a: GameAnalysis): Record<Grade, number> {
+  const counts = Object.fromEntries(ALL_GRADES.map((g) => [g, 0])) as Record<Grade, number>;
+  for (const r of a.reviews) if (r.grade) counts[r.grade]++;
+  return counts;
+}

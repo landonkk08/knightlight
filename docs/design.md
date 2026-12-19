@@ -126,6 +126,30 @@ The owner agreed to our own rules. Grades won't always match chess.com's exactly
 
 Grades appear on the owner's moves only. The opponent's moves have no dots.
 
+### Opponent's moves (added 2026-12-19 at the owner's request)
+
+When the current move is the opponent's, the feedback box describes how it affected the owner's position:
+
+1. **Verdict label.** The opponent's move is graded with the same rules, then shown as a simple label:
+
+   | Their move graded as | Label |
+   |---|---|
+   | Brilliant / Great | Strong move by your opponent |
+   | Best / Excellent / Good | Solid move, little change |
+   | Inaccuracy | Small slip by your opponent |
+   | Mistake / Blunder / Missed win | Opponent's mistake: a chance for you |
+
+2. **Your best reply.** "Your best reply: Qe2", with a blue arrow on the board.
+3. **What it threatens, in words.** Rule-based, not AI. At most 2 sentences, in this order of priority:
+   - "It threatens checkmate."
+   - "It puts your king in check."
+   - "It takes your bishop on c4."
+   - "It's a fork: it attacks your king and rook at once."
+   - "Your knight on f6 is now under attack." (newly attacked and in danger)
+   - "Their knight on e5 can be taken." (their moved piece is left hanging)
+
+   If nothing applies, no sentence is shown. For now this is only for the opponent's moves.
+
 ## Technical choices (approved by the owner)
 
 - **Code lives in a private GitHub repo.** Every commit and push is confirmed with the owner first.
