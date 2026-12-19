@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { GameAnalysis } from '../../analysis/analyzeGame';
 import type { GameSummary } from '../../games/summary';
-import { SHOW_BETTER_BY_DEFAULT } from '../grades';
 import { Board } from './Board';
 import { EvalBar } from './EvalBar';
 import { MoveList } from './MoveList';
@@ -22,11 +21,9 @@ export function ReviewScreen({ game, analysis, startFen, onBack }: Props) {
   const review = current >= 0 ? reviews[current] : null;
   const mine = review !== null && review.ply.color === myColor;
 
-  const defaultArrow = review
-    ? mine
-      ? review.grade !== null && SHOW_BETTER_BY_DEFAULT.includes(review.grade)
-      : review.bestReplyUci !== null
-    : false;
+  // Your own move shows the move you played first; the better move is one tap away.
+  // An opponent's move shows your best reply straight away.
+  const defaultArrow = review !== null && !mine && review.bestReplyUci !== null;
   const [arrowOverride, setArrowOverride] = useState<{ at: number; on: boolean } | null>(null);
   const showArrow = arrowOverride && arrowOverride.at === current ? arrowOverride.on : defaultArrow;
 

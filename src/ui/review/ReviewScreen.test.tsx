@@ -155,3 +155,30 @@ test('the board wrapper is locked to a square', () => {
   const board = document.querySelector('.board') as HTMLElement;
   expect(board.style.aspectRatio).toBe('1 / 1');
 });
+
+const boardFen = () => (document.querySelector('.board') as HTMLElement).dataset.fen;
+
+test('stepping onto your own mistake shows the move you played', async () => {
+  setup();
+  for (let i = 0; i < 4; i++) fireEvent.keyDown(window, { key: 'ArrowRight' });
+  expect(boardFen()).toBe(parsed.plies[3].fenAfter);
+  const toggle = screen.getByRole('button', { name: 'Show better move' });
+  await userEvent.click(toggle);
+  expect(boardFen()).toBe(parsed.plies[3].fenBefore);
+  expect(screen.getByRole('button', { name: 'Show my move' })).toBeInTheDocument();
+});
+
+test('an opponent move with a best reply still shows the position after it', () => {
+  setup();
+  for (let i = 0; i < 5; i++) fireEvent.keyDown(window, { key: 'ArrowRight' });
+  expect(boardFen()).toBe(parsed.plies[4].fenAfter);
+});
+
+test('stepping never scrolls the page', () => {
+  const spy = vi.fn();
+  Element.prototype.scrollIntoView = spy;
+  setup();
+  for (let i = 0; i < 3; i++) fireEvent.keyDown(window, { key: 'ArrowRight' });
+  expect(spy).not.toHaveBeenCalled();
+  delete (Element.prototype as Partial<Element>).scrollIntoView;
+});

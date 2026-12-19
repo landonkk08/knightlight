@@ -21,7 +21,7 @@ type Props = {
 export function Board({ fen, orientation, lastMove, arrow }: Props) {
   const squareStyles: Record<string, CSSProperties> = lastMove ? { [lastMove.from]: LAST_MOVE, [lastMove.to]: LAST_MOVE } : {};
   return (
-    <div className="board" style={SQUARE}>
+    <div className="board" style={SQUARE} data-fen={fen}>
       <Chessboard
         options={{
           id: 'review-board',
@@ -36,7 +36,7 @@ export function Board({ fen, orientation, lastMove, arrow }: Props) {
           darkSquareNotationStyle: NOTATION_ON_DARK,
           lightSquareNotationStyle: NOTATION_ON_LIGHT,
           arrows: arrow ? [{ startSquare: arrow.from, endSquare: arrow.to, color: BLUE_ARROW }] : [],
-          animationDurationInMs: 150,
+          animationDurationInMs: 100,
         }}
       />
     </div>

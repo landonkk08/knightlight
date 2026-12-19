@@ -14,7 +14,6 @@ export const GRADE_INFO: Record<Grade, { label: string; color: string }> = {
 };
 
 /** Grades where the better move is worth showing by default. */
-export const SHOW_BETTER_BY_DEFAULT: Grade[] = ['inaccuracy', 'mistake', 'blunder', 'missedWin'];
 
 /** Grades where the move was already the best (or as good), so there is no "better move". */
 export const NO_BETTER_MOVE: Grade[] = ['brilliant', 'great', 'best'];
