@@ -58,7 +58,7 @@ export function FeedbackBox({ review, mine, showArrow, onToggleArrow }: Props) {
   }
 
   const verdict = review.opponentVerdict ? VERDICT_INFO[review.opponentVerdict] : null;
-  const threats = describeThreats(review.ply);
+  const threats = describeThreats(review.ply, review.forcedMate);
   return (
     <section className="panel feedback" aria-label="Move feedback">
       <p className="feedback-title">
