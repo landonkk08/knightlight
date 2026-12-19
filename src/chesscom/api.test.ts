@@ -45,3 +45,48 @@ test('fetchMonth returns the games array', async () => {
   expect(games).toHaveLength(4);
   expect(games[0].url).toBe('https://www.chess.com/game/live/1001');
 });
+
+describe('retrying', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  test('a request that fails once (e.g. chess.com refusing parallel requests) is retried', async () => {
+    const fn = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValueOnce({ ok: true, status: 200, json: () => Promise.resolve({ archives: ['x'] }) });
+    vi.stubGlobal('fetch', fn);
+    const p = fetchArchives('someone');
+    await vi.advanceTimersByTimeAsync(1500);
+    await expect(p).resolves.toEqual(['x']);
+    expect(fn).toHaveBeenCalledTimes(2);
+  });
+
+  test('a 429 is retried too', async () => {
+    const fn = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: false, status: 429, json: () => Promise.resolve({}) })
+      .mockResolvedValueOnce({ ok: true, status: 200, json: () => Promise.resolve(month) });
+    vi.stubGlobal('fetch', fn);
+    const p = fetchMonth('https://api.chess.com/pub/player/testuser/games/2026/12');
+    await vi.advanceTimersByTimeAsync(1500);
+    await expect(p).resolves.toHaveLength(4);
+  });
+
+  test('gives up after the retry fails too', async () => {
+    const fn = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'));
+    vi.stubGlobal('fetch', fn);
+    const p = fetchArchives('someone');
+    const check = expect(p).rejects.toBeInstanceOf(TypeError);
+    await vi.advanceTimersByTimeAsync(1500);
+    await check;
+    expect(fn).toHaveBeenCalledTimes(2);
+  });
+
+  test('a 404 is not retried', async () => {
+    const fn = vi.fn().mockResolvedValue({ ok: false, status: 404, json: () => Promise.resolve({}) });
+    vi.stubGlobal('fetch', fn);
+    await expect(fetchArchives('nobody')).rejects.toBeInstanceOf(UserNotFoundError);
+    expect(fn).toHaveBeenCalledTimes(1);
+  });
+});

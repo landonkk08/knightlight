@@ -110,7 +110,7 @@ describe('useRecentGames', () => {
   test('a server failure reports network', async () => {
     stubFetch({ [`${A}/archives`]: { status: 500, body: {} } });
     const { result } = renderHook(() => useRecentGames('testuser'));
-    await waitFor(() => expect(result.current.status).toBe('error'));
+    await waitFor(() => expect(result.current.status).toBe('error'), { timeout: 3000 });
     expect(result.current.error).toBe('network');
   });
 

@@ -1,0 +1,117 @@
+import { render, screen, waitFor, act } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { Chess } from 'chess.js';
+import { AnalyzingScreen } from './AnalyzingScreen';
+import App from '../App';
+import type { Engine } from '../engine/engine';
+import type { PositionEval } from '../analysis/types';
+import type { GameSummary } from '../games/summary';
+
+/** Fake engine; `gate` lets a test hold each analysis until released. */
+function fakeEngine(gate?: () => Promise<void>) {
+  const engine = {
+    calls: 0,
+    terminate: vi.fn(),
+    async analyze(fen: string): Promise<PositionEval> {
+      engine.calls++;
+      if (gate) await gate();
+      const m = new Chess(fen).moves({ verbose: true })[0];
+      return { lines: [{ move: m.lan, score: { kind: 'cp', value: 0 } }] };
+    },
+  };
+  return engine as Engine & { calls: number; terminate: ReturnType<typeof vi.fn> };
+}
+
+const game: GameSummary = {
+  id: 'g',
+  url: 'https://www.chess.com/game/live/1',
+  pgn: '1. e4 e5 2. Nf3 Nc6 *',
+  myColor: 'white',
+  opponent: 'opp',
+  opponentRating: 700,
+  timeClass: 'blitz',
+  timeControl: '300',
+  result: 'win',
+  endTime: new Date(0),
+};
+
+describe('AnalyzingScreen', () => {
+  test('shows progress and hands back the finished analysis', async () => {
+    const engine = fakeEngine();
+    const onDone = vi.fn();
+    render(<AnalyzingScreen game={game} onDone={onDone} onCancel={vi.fn()} engineFactory={async () => engine} />);
+    await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
+    const { parsed, analysis } = onDone.mock.calls[0][0];
+    expect(parsed.plies).toHaveLength(4);
+    expect(analysis.reviews).toHaveLength(4);
+    expect(engine.terminate).toHaveBeenCalledTimes(1);
+  });
+
+  test('shows "Analyzing move X of Y" while it runs', async () => {
+    let release!: () => void;
+    const engine = fakeEngine(() => new Promise<void>((r) => (release = r)));
+    render(<AnalyzingScreen game={game} onDone={vi.fn()} onCancel={vi.fn()} engineFactory={async () => engine} />);
+    await waitFor(() => expect(engine.calls).toBe(1));
+    await act(async () => release());
+    await waitFor(() => expect(screen.getByText('Analyzing move 1 of 5')).toBeInTheDocument());
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '1');
+  });
+
+  test('leaving mid-analysis stops the engine and never reports back', async () => {
+    let release!: () => void;
+    const engine = fakeEngine(() => new Promise<void>((r) => (release = r)));
+    const onDone = vi.fn();
+    const { unmount } = render(<AnalyzingScreen game={game} onDone={onDone} onCancel={vi.fn()} engineFactory={async () => engine} />);
+    await waitFor(() => expect(engine.calls).toBe(1));
+    unmount();
+    expect(engine.terminate).toHaveBeenCalledTimes(1);
+    await act(async () => release());
+    await new Promise((r) => setTimeout(r, 10));
+    expect(onDone).not.toHaveBeenCalled();
+    expect(engine.calls).toBe(1);
+  });
+
+  test('the Cancel button calls onCancel', async () => {
+    const onCancel = vi.fn();
+    const engine = fakeEngine(() => new Promise<void>(() => {}));
+    render(<AnalyzingScreen game={game} onDone={vi.fn()} onCancel={onCancel} engineFactory={async () => engine} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(onCancel).toHaveBeenCalled();
+  });
+
+  test('an engine that fails to start shows a message', async () => {
+    render(
+      <AnalyzingScreen game={game} onDone={vi.fn()} onCancel={vi.fn()} engineFactory={() => Promise.reject(new Error('boom'))} />,
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent("The analysis engine couldn't start. Try reloading the page.");
+  });
+});
+
+describe('App', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  function stubFetch(status: number, body: unknown = {}) {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve({ ok: status === 200, status, json: () => Promise.resolve(body) })),
+    );
+  }
+
+  test('an unknown username returns to the username screen with a message', async () => {
+    stubFetch(404);
+    render(<App />);
+    await userEvent.type(screen.getByLabelText('chess.com username'), 'nobodyhere');
+    await userEvent.click(screen.getByRole('button', { name: 'Show my games' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent("We couldn't find that chess.com username.");
+    expect(screen.getByLabelText('chess.com username')).toBeInTheDocument();
+  });
+
+  test('a network failure offers a retry', async () => {
+    stubFetch(500);
+    render(<App />);
+    await userEvent.type(screen.getByLabelText('chess.com username'), 'someone');
+    await userEvent.click(screen.getByRole('button', { name: 'Show my games' }));
+    expect(await screen.findByText("Couldn't reach chess.com. Check your connection and try again.", undefined, { timeout: 3000 })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+  });
+});
