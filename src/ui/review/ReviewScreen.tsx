@@ -1,0 +1,122 @@
+import { useCallback, useEffect, useState } from 'react';
+import type { GameAnalysis } from '../../analysis/analyzeGame';
+import type { GameSummary } from '../../games/summary';
+import { SHOW_BETTER_BY_DEFAULT } from '../grades';
+import { Board } from './Board';
+import { EvalBar } from './EvalBar';
+import { MoveList } from './MoveList';
+import { FeedbackBox } from './FeedbackBox';
+import { GameSummaryBar } from './GameSummaryBar';
+import './review.css';
+
+type Props = { game: GameSummary; analysis: GameAnalysis; startFen: string; onBack: () => void };
+
+const uciSquares = (uci: string) => ({ from: uci.slice(0, 2), to: uci.slice(2, 4) });
+
+export function ReviewScreen({ game, analysis, startFen, onBack }: Props) {
+  const { reviews } = analysis;
+  const last = reviews.length - 1;
+  const [current, setCurrent] = useState(-1);
+  const myColor = game.myColor === 'white' ? 'w' : 'b';
+
+  const review = current >= 0 ? reviews[current] : null;
+  const mine = review !== null && review.ply.color === myColor;
+
+  const defaultArrow = review
+    ? mine
+      ? review.grade !== null && SHOW_BETTER_BY_DEFAULT.includes(review.grade)
+      : review.bestReplyUci !== null
+    : false;
+  const [arrowOverride, setArrowOverride] = useState<{ at: number; on: boolean } | null>(null);
+  const showArrow = arrowOverride && arrowOverride.at === current ? arrowOverride.on : defaultArrow;
+
+  const go = useCallback((i: number) => setCurrent(Math.max(-1, Math.min(last, i))), [last]);
+
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+      if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        setCurrent((c) => Math.min(last, c + 1));
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        setCurrent((c) => Math.max(-1, c - 1));
+      }
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [last]);
+
+  // What the board shows.
+  let fen = startFen;
+  let lastMove: { from: string; to: string } | undefined;
+  let arrow: { from: string; to: string } | undefined;
+  if (review) {
+    const betterUci = mine && review.grade && review.bestMoveUci && review.bestMoveUci !== review.ply.uci ? review.bestMoveUci : null;
+    if (mine && showArrow && betterUci) {
+      // The better move only makes sense on the position before the move.
+      fen = review.ply.fenBefore;
+      arrow = uciSquares(betterUci);
+      const prev = reviews[current - 1];
+      lastMove = prev ? { from: prev.ply.from, to: prev.ply.to } : undefined;
+    } else {
+      fen = review.ply.fenAfter;
+      lastMove = { from: review.ply.from, to: review.ply.to };
+      if (!mine && showArrow && review.bestReplyUci) arrow = uciSquares(review.bestReplyUci);
+    }
+  }
+  const whiteWin = review ? review.whiteWinAfter : analysis.whiteWinStart;
+
+  return (
+    <main className="screen review">
+      <div className="review-top">
+        <button className="button link" onClick={onBack}>
+          ← Back to games
+        </button>
+        <a className="muted small-link" href={game.url} target="_blank" rel="noreferrer">
+          Open on chess.com ↗
+        </a>
+      </div>
+
+      <div className="review-grid">
+        <div className="review-summary">
+          <GameSummaryBar game={game} analysis={analysis} />
+        </div>
+
+        <div className="review-board">
+          <EvalBar whiteWin={whiteWin} orientation={game.myColor} />
+          <Board fen={fen} orientation={game.myColor} lastMove={lastMove} arrow={arrow} />
+        </div>
+
+        <div className="review-nav">
+          <button className="button" aria-label="Start" onClick={() => go(-1)} disabled={current === -1}>
+            ⏮
+          </button>
+          <button className="button" aria-label="Previous move" onClick={() => go(current - 1)} disabled={current === -1}>
+            ◀
+          </button>
+          <button className="button" aria-label="Next move" onClick={() => go(current + 1)} disabled={current === last}>
+            ▶
+          </button>
+          <button className="button" aria-label="End" onClick={() => go(last)} disabled={current === last}>
+            ⏭
+          </button>
+        </div>
+
+        <div className="review-feedback">
+          <FeedbackBox
+            review={review}
+            mine={mine}
+            showArrow={showArrow}
+            onToggleArrow={() => setArrowOverride({ at: current, on: !showArrow })}
+          />
+        </div>
+
+        <div className="review-moves panel">
+          <MoveList reviews={reviews} current={current} onSelect={go} />
+        </div>
+      </div>
+    </main>
+  );
+}
