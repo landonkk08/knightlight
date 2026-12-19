@@ -1,7 +1,12 @@
 /** Engine score from the point of view of the side to move. */
 export type Score = { kind: 'cp'; value: number } | { kind: 'mate'; value: number };
 
-export type EngineLine = { move: string /* uci */; score: Score };
+export type EngineLine = {
+  move: string /* uci */;
+  score: Score;
+  /** The engine's expected continuation (uci), starting with `move`. Missing means just `move`. */
+  pv?: string[];
+};
 
 export type PositionEval = {
   /** Best line first, up to 2 lines. Empty for terminal positions. */

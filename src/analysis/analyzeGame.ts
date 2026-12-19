@@ -1,9 +1,10 @@
 import { Chess } from 'chess.js';
 import type { ParsedGame, Ply } from '../game/parseGame';
 import type { Engine } from '../engine/engine';
-import { ALL_GRADES, type Grade, type PositionEval } from './types';
+import { ALL_GRADES, type EngineLine, type Grade, type PositionEval } from './types';
 import { gradeMove } from './grade';
 import { winPct, negate } from './winChance';
+import { MAX_LINE, uciLineToSan } from './line';
 
 export type MoveReview = {
   ply: Ply;
@@ -22,6 +23,17 @@ export type MoveReview = {
   /** Opponent moves only: the player's best reply in the position after it. */
   bestReplyUci: string | null;
   bestReplySan: string | null;
+  /** The engine's line from the position before the move (up to 6 half-moves). */
+  bestLineUci: string[];
+  bestLineSan: string[];
+  /** Player's moves only: the opponent's best answer to the move. */
+  opponentReplyUci: string | null;
+  opponentReplySan: string | null;
+  /** Opponent moves only: the engine's line starting with the player's best reply. */
+  bestReplyLineUci: string[];
+  bestReplyLineSan: string[];
+  /** A forced checkmate the engine sees after the move, if any. */
+  forcedMate: { winner: 'w' | 'b'; inMoves: number } | null;
 };
 
 export type OpponentVerdict = 'strong' | 'solid' | 'slip' | 'mistake';
@@ -72,6 +84,20 @@ function toSan(fen: string, uci: string): string | null {
   }
 }
 
+function lineOf(fen: string, line: EngineLine | undefined): { uci: string[]; san: string[] } {
+  if (!line) return { uci: [], san: [] };
+  const san = uciLineToSan(fen, line.pv?.length ? line.pv : [line.move], MAX_LINE);
+  return { uci: (line.pv?.length ? line.pv : [line.move]).slice(0, san.length), san };
+}
+
+function forcedMateOf(fen: string, e: PositionEval): MoveReview['forcedMate'] {
+  const s = e.lines[0]?.score;
+  if (e.terminal || !s || s.kind !== 'mate' || s.value === 0) return null;
+  const toMove = fen.split(' ')[1] as 'w' | 'b';
+  const other = toMove === 'w' ? 'b' : 'w';
+  return { winner: s.value > 0 ? toMove : other, inMoves: Math.abs(s.value) };
+}
+
 function abortError() {
   return new DOMException('Aborted', 'AbortError');
 }
@@ -106,6 +132,9 @@ export async function analyzeGame(
     const winBefore = sideToMoveWin(before);
     const winAfter =
       after.terminal === 'checkmate' ? 100 : after.terminal === 'stalemate' || after.lines.length === 0 ? 50 : winPct(negate(after.lines[0].score));
+    const bestLine = lineOf(ply.fenBefore, before.lines[0]);
+    const replyLine = mine ? { uci: [], san: [] } : lineOf(ply.fenAfter, after.lines[0]);
+    const opponentReplyUci = mine ? (after.lines[0]?.move ?? null) : null;
     return {
       ply,
       grade: mine ? grade : null,
@@ -117,6 +146,13 @@ export async function analyzeGame(
       opponentVerdict: mine ? null : verdictFor(grade),
       bestReplyUci,
       bestReplySan: bestReplyUci ? toSan(ply.fenAfter, bestReplyUci) : null,
+      bestLineUci: bestLine.uci,
+      bestLineSan: bestLine.san,
+      opponentReplyUci,
+      opponentReplySan: opponentReplyUci ? toSan(ply.fenAfter, opponentReplyUci) : null,
+      bestReplyLineUci: replyLine.uci,
+      bestReplyLineSan: replyLine.san,
+      forcedMate: forcedMateOf(ply.fenAfter, after),
     };
   });
 

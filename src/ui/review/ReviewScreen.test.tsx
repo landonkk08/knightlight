@@ -37,6 +37,13 @@ function review(i: number, extra: Partial<MoveReview>): MoveReview {
     opponentVerdict: mine ? null : 'solid',
     bestReplyUci: null,
     bestReplySan: null,
+    bestLineUci: [],
+    bestLineSan: [],
+    opponentReplyUci: null,
+    opponentReplySan: null,
+    bestReplyLineUci: [],
+    bestReplyLineSan: [],
+    forcedMate: null,
     ...extra,
   };
 }

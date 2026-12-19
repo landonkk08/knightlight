@@ -41,7 +41,7 @@ const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 test('a normal analysis resolves with the engine line', async () => {
   installFakeWorker('normal');
   const engine = await createStockfish({ movetimeMs: 10 });
-  await expect(engine.analyze(START)).resolves.toEqual({ lines: [{ move: 'e2e4', score: { kind: 'cp', value: 30 } }] });
+  await expect(engine.analyze(START)).resolves.toEqual({ lines: [{ move: 'e2e4', score: { kind: 'cp', value: 30 }, pv: ['e2e4', 'e7e5'] }] });
 });
 
 test('a worker crash during analysis rejects instead of hanging', async () => {

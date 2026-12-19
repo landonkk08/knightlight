@@ -151,3 +151,57 @@ describe('opponent moves', () => {
     expect(verdictFor(grade)).toBe(verdict);
   });
 });
+
+test('keeps the engine lines and the opponent’s best reply in SAN', async () => {
+  const game = parseGame(FOUR_PLY, '300');
+  const [p0, p1, p2] = game.plies;
+  const engine = new FakeEngine({
+    [p0.fenBefore]: { lines: [{ move: 'd2d4', score: { kind: 'cp', value: 30 }, pv: ['d2d4', 'd7d5', 'c2c4'] }] },
+    // After 1.e4 (Black to move): Black's best reply is c5.
+    [p1.fenBefore]: { lines: [{ move: 'c7c5', score: { kind: 'cp', value: -20 }, pv: ['c7c5', 'g1f3'] }] },
+    // After 1...e5 (White to move): White's best reply line.
+    [p2.fenBefore]: { lines: [{ move: 'g1f3', score: { kind: 'cp', value: 30 }, pv: ['g1f3', 'b8c6', 'f1b5'] }] },
+  });
+  const r = (await analyzeGame(game, 'w', engine, () => {})).reviews;
+  // My move 1.e4
+  expect(r[0].bestLineSan).toEqual(['d4', 'd5', 'c4']);
+  expect(r[0].opponentReplyUci).toBe('c7c5');
+  expect(r[0].opponentReplySan).toBe('c5');
+  expect(r[0].bestReplyLineSan).toEqual([]);
+  // Opponent's move 1...e5
+  expect(r[1].opponentReplySan).toBeNull();
+  expect(r[1].bestReplyLineUci).toEqual(['g1f3', 'b8c6', 'f1b5']);
+  expect(r[1].bestReplyLineSan).toEqual(['Nf3', 'Nc6', 'Bb5']);
+  expect(r[1].forcedMate).toBeNull();
+});
+
+test('a line without a pv falls back to the single best move', async () => {
+  const game = parseGame(FOUR_PLY, '300');
+  const engine = new FakeEngine({ [game.plies[0].fenBefore]: { lines: [{ move: 'd2d4', score: { kind: 'cp', value: 30 } }] } });
+  const r = (await analyzeGame(game, 'w', engine, () => {})).reviews;
+  expect(r[0].bestLineUci).toEqual(['d2d4']);
+  expect(r[0].bestLineSan).toEqual(['d4']);
+});
+
+test('a forced mate after a move is recorded for the side that wins', async () => {
+  const game = parseGame(FOUR_PLY, '300');
+  const [, p1] = game.plies;
+  // After 1.e4, Black to move has mate in 2 (made-up score).
+  const engine = new FakeEngine({ [p1.fenBefore]: { lines: [{ move: 'e7e5', score: { kind: 'mate', value: 2 } }] } });
+  const r = (await analyzeGame(game, 'w', engine, () => {})).reviews;
+  expect(r[0].forcedMate).toEqual({ winner: 'b', inMoves: 2 });
+});
+
+test('a mate score against the side to move means the mover wins', async () => {
+  const game = parseGame(FOUR_PLY, '300');
+  const [, p1] = game.plies;
+  const engine = new FakeEngine({ [p1.fenBefore]: { lines: [{ move: 'e7e5', score: { kind: 'mate', value: -3 } }] } });
+  const r = (await analyzeGame(game, 'w', engine, () => {})).reviews;
+  expect(r[0].forcedMate).toEqual({ winner: 'w', inMoves: 3 });
+});
+
+test('no forced mate once the game is over', async () => {
+  const game = parseGame(FOOLS_MATE, '300');
+  const r = (await analyzeGame(game, 'b', new FakeEngine(), () => {})).reviews;
+  expect(r[3].forcedMate).toBeNull();
+});

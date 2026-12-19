@@ -81,7 +81,7 @@ export function createStockfish(opts: StockfishOptions = {}): Promise<Engine> {
               const lines: EngineLine[] = [...best.entries()]
                 .sort(([a], [b]) => a - b)
                 .slice(0, 2)
-                .map(([, i]) => ({ move: i.pv[0], score: i.score }));
+                .map(([, i]) => ({ move: i.pv[0], score: i.score, pv: i.pv.slice(0, 8) }));
               finish({ ok: { lines } });
             }
           };
