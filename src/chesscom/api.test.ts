@@ -1,0 +1,47 @@
+import { fetchArchives, fetchMonth, UserNotFoundError } from './api';
+import month from '../test/fixtures/month.json';
+
+function mockFetch(status: number, body: unknown) {
+  const fn = vi.fn().mockResolvedValue({
+    ok: status >= 200 && status < 300,
+    status,
+    json: () => Promise.resolve(body),
+  });
+  vi.stubGlobal('fetch', fn);
+  return fn;
+}
+
+afterEach(() => vi.unstubAllGlobals());
+
+test('fetchArchives requests the lowercased username and returns the archive list', async () => {
+  const fn = mockFetch(200, { archives: ['https://api.chess.com/pub/player/someuser/games/2026/11'] });
+  const result = await fetchArchives('SomeUser');
+  expect(fn).toHaveBeenCalledWith('https://api.chess.com/pub/player/someuser/games/archives');
+  expect(result).toEqual(['https://api.chess.com/pub/player/someuser/games/2026/11']);
+});
+
+test('fetchArchives trims spaces around the username', async () => {
+  const fn = mockFetch(200, { archives: [] });
+  await fetchArchives('  SomeUser ');
+  expect(fn).toHaveBeenCalledWith('https://api.chess.com/pub/player/someuser/games/archives');
+});
+
+test('fetchArchives rejects with UserNotFoundError on 404', async () => {
+  mockFetch(404, { code: 0, message: 'User not found' });
+  await expect(fetchArchives('nobody')).rejects.toBeInstanceOf(UserNotFoundError);
+});
+
+test('fetchArchives rejects with a plain Error on a server error', async () => {
+  mockFetch(500, {});
+  const err = await fetchArchives('someone').catch((e) => e);
+  expect(err).toBeInstanceOf(Error);
+  expect(err).not.toBeInstanceOf(UserNotFoundError);
+});
+
+test('fetchMonth returns the games array', async () => {
+  const fn = mockFetch(200, month);
+  const games = await fetchMonth('https://api.chess.com/pub/player/testuser/games/2026/12');
+  expect(fn).toHaveBeenCalledWith('https://api.chess.com/pub/player/testuser/games/2026/12');
+  expect(games).toHaveLength(4);
+  expect(games[0].url).toBe('https://www.chess.com/game/live/1001');
+});

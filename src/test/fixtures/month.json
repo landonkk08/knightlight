@@ -1,0 +1,48 @@
+{
+  "games": [
+    {
+      "url": "https://www.chess.com/game/live/1001",
+      "pgn": "[Event \"Live Chess\"]\n[White \"TestUser\"]\n[Black \"opponent123\"]\n[Result \"1-0\"]\n[TimeControl \"300\"]\n\n1. e4 {[%clk 0:04:59.9]} 1... e5 {[%clk 0:04:58.2]} 2. Qh5 {[%clk 0:04:57]} 2... Nc6 {[%clk 0:04:55]} 3. Bc4 {[%clk 0:04:54]} 3... Nf6 {[%clk 0:04:50]} 4. Qxf7# {[%clk 0:04:53]} 1-0\n",
+      "time_control": "300",
+      "end_time": 1734500000,
+      "rated": true,
+      "time_class": "blitz",
+      "rules": "chess",
+      "white": { "rating": 742, "result": "win", "username": "TestUser" },
+      "black": { "rating": 760, "result": "checkmated", "username": "opponent123" }
+    },
+    {
+      "url": "https://www.chess.com/game/live/1002",
+      "pgn": "[Event \"Live Chess\"]\n[White \"knightrider\"]\n[Black \"TestUser\"]\n[Result \"1-0\"]\n[TimeControl \"600\"]\n\n1. d4 {[%clk 0:09:58]} 1... d5 {[%clk 0:09:57]} 1-0\n",
+      "time_control": "600",
+      "end_time": 1734600000,
+      "rated": true,
+      "time_class": "rapid",
+      "rules": "chess",
+      "white": { "rating": 801, "result": "win", "username": "knightrider" },
+      "black": { "rating": 745, "result": "resigned", "username": "TestUser" }
+    },
+    {
+      "url": "https://www.chess.com/game/live/1003",
+      "pgn": "[Event \"Live Chess\"]\n[White \"TestUser\"]\n[Black \"drawish\"]\n[Result \"1/2-1/2\"]\n[TimeControl \"180+2\"]\n\n1. e4 {[%clk 0:03:01]} 1... c5 {[%clk 0:03:00]} 1/2-1/2\n",
+      "time_control": "180+2",
+      "end_time": 1734400000,
+      "rated": true,
+      "time_class": "blitz",
+      "rules": "chess",
+      "white": { "rating": 744, "result": "repetition", "username": "TestUser" },
+      "black": { "rating": 730, "result": "repetition", "username": "drawish" }
+    },
+    {
+      "url": "https://www.chess.com/game/live/1004",
+      "pgn": "[Event \"Live Chess - Chess960\"]\n[White \"TestUser\"]\n[Black \"randomizer\"]\n[Result \"0-1\"]\n\n1. e4 e5 0-1\n",
+      "time_control": "300",
+      "end_time": 1734700000,
+      "rated": false,
+      "time_class": "blitz",
+      "rules": "chess960",
+      "white": { "rating": 700, "result": "timeout", "username": "TestUser" },
+      "black": { "rating": 710, "result": "win", "username": "randomizer" }
+    }
+  ]
+}
