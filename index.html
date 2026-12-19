@@ -4,7 +4,18 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark light" />
     <title>Chess Review</title>
+    <script>
+      // Apply the saved theme before the page paints, so it doesn't flash.
+      // Accent colors are set again by src/theme/appearance.ts once the app loads.
+      (function () {
+        var theme = 'system';
+        try { theme = JSON.parse(localStorage.getItem('chess-review-appearance') || '{}').theme || 'system'; } catch (e) {}
+        if (theme === 'system') theme = window.matchMedia && !window.matchMedia('(prefers-color-scheme: dark)').matches ? 'light' : 'dark';
+        if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

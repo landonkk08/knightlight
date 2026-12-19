@@ -68,7 +68,10 @@ export function AnalyzingScreen({ game, onDone, onCancel, engineFactory = create
   const total = progress?.total ?? 0;
 
   return (
-    <main className="screen narrow">
+    <main className="screen narrow loading">
+      <div className="mark" aria-hidden="true">
+        ♞
+      </div>
       <h1>Analyzing your game</h1>
       <p className="muted">
         vs {game.opponent} · the engine is grading every move.
@@ -92,6 +95,9 @@ export function AnalyzingScreen({ game, onDone, onCancel, engineFactory = create
           >
             <div className="progress-fill" style={{ width: total ? `${(done / total) * 100}%` : '0%' }} />
           </div>
+          <p className="loading-log" aria-hidden="true">
+            {progress ? `stockfish 19 · move ${done} of ${total}` : 'stockfish 19 · starting'}
+          </p>
         </div>
       )}
       <div className="stack">

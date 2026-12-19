@@ -173,3 +173,66 @@ When the current move is the opponent's, the feedback box describes how it affec
 1. ~~Can a browser fetch chess.com's API directly?~~ **Checked 2026-12-19: yes.** The API sends `access-control-allow-origin: *`, so a browser page on any site can read it. No pass-through server is needed.
 2. **Engine speed on a phone.** Confirm a real game finishes in a reasonable time, and adjust the budget if not.
 3. **Where to host it** (later). If the site is installed to the home screen, the engine files must be served correctly by the host.
+
+## v1.1: Responsiveness and deeper descriptions (added 2026-12-19)
+
+The owner tried v1 on their own games. It works. They asked for it to feel more responsive and for move descriptions to go deeper. Decided with the owner:
+
+### Responsiveness
+
+- **Stepping onto your own move shows the move you played**, with the better-move arrow off by default. "Show better move" switches to the position before the move with the blue arrow. (Before this, the board showed the position before your move, so pressing → looked like nothing happened.)
+- Piece animation is quicker, and the feedback box updates together with the board.
+- The move list scrolls to the current move without scrolling the whole page.
+- **Game list:** games appear as soon as the newest month arrives, with placeholder rows while the rest load. The filters and scroll position are kept when coming back from a review.
+- **Phones:** the board is sized so the feedback box is visible below it without scrolling. The move list becomes a short sideways strip that keeps the current move in view.
+
+### Deeper descriptions
+
+- **Your own moves are explained too:**
+  - What the move allowed: "This lets your opponent win your knight with Bxf6." or "This allows checkmate: Qxf7#."
+  - Pieces it left undefended: "Your bishop on c4 is now undefended."
+- **Why the better move is better:** a sentence on what the better move does ("Nf6 attacks your opponent's queen and defends e4."), plus the engine's next few moves (up to 6 half-moves). Each move can be tapped to show that position.
+- **More threat patterns** for the opponent's moves: pins, skewers, discovered attacks, back-rank mate threats, trapped pieces, and "forced checkmate in N" from the engine's mate scores.
+- **Still rule-based.** No AI service, and nothing stored.
+
+### Coach voice (added 2026-12-19)
+
+The owner wants the feedback to feel human, not robotic. Decided:
+
+- **Voice:** a friendly coach that talks to the player. Warm and encouraging, honest about mistakes, and sometimes a short tip. For example: "Ouch, that lets them grab your knight with exf5. Before you move, check what your piece is leaving behind."
+- **How:** free and rule-based. No AI. The analysis finds *facts* (a fork, a hanging piece, a missed capture…). A separate "voice" layer turns them into coach sentences.
+- **Variety:** each kind of fact has several phrasings and openers ("Nice!", "Ouch.", "Good eye."). The choice is fixed per move, so revisiting a move shows the same words, but different moves read differently.
+- **Coach tips:** your inaccuracies, mistakes, blunders and missed wins get one short, practical tip tied to what went wrong (e.g. a hanging piece leads to the "check what's undefended" habit).
+
+### Look: "Midnight ink", a cousin of the owner's portfolio (added 2026-12-19, revised the same day)
+
+The owner wants Chess Review to feel related to their portfolio website (landonkk08.github.io/portfolio), but **unique, similar and not identical**. Decided, from mockups:
+
+- **A normal app,** not the portfolio's desktop-and-windows idea. A slim top bar has the logo, the app name, and mono crumbs (`/ games / vs opponent123`). Board and panels fill the page.
+- **Kept from the portfolio (the shared DNA):**
+  - a dark base;
+  - an accent-colored logo tile;
+  - cards with thin 1px lines;
+  - small uppercase mono labels (JetBrains Mono, self-hosted, OFL);
+  - an accent primary button.
+- **Its own identity, "Midnight ink":**
+  - Dark palette: bg `#0E0D1A`, surface `#171528`, surface-2 `#201D36`, lines `#2E2A4A`/`#3D3863`, text `#ECEAF6`, body `#CBC8DE`, muted `#9590B4`.
+  - Light palette ("Lavender paper"): bg `#F2F0F8`, surface `#FFFFFF`, surface-2 `#ECE9F5`, lines `#D8D3EA`/`#BDB6D9`, text `#14122A`, body `#2E2A4A`, muted `#625C85`.
+  - Default accent: **teal** `#2DD4BF`.
+  - Crisp shapes: corners of 3–4px on tiles, buttons and cards, and 2px on the board. The board gets a hard offset shadow in the accent color (`6px 6px 0`, about 20% opacity).
+  - A faint diagonal-line texture on the page.
+  - Board squares: dark theme light `#C9C3E6` / dark `#5B5391`; light theme light `#E4E0F5` / dark `#7E76B5`. The last move is lit in accent tints.
+  - Headings in **Sora** (free, OFL, self-hosted). This was my call: the mockup used a stand-in font. Body text is also Sora; labels and chess notation are JetBrains Mono.
+  - Knight logo in the accent tile.
+  - The analysis wait is a centered "loading" screen with an accent bar and a mono log line (`stockfish 19 · move 23 of 84`).
+  - Coach tips sit in a card with an accent edge.
+- **Appearance picker:** theme (System / Light / Dark) and 5 accents made for this palette (fill / ink / on-light text):
+  - teal `#2DD4BF/#02221E/#0F766E`
+  - rose `#FB7185/#2A0610/#BE123C`
+  - gold `#FACC15/#221A00/#A16207`
+  - sky `#60A5FA/#041A33/#1D4ED8`
+  - lilac `#C084FC/#1E0A33/#7E22CE`
+
+  The choice **is saved in this browser** (localStorage). This is the one exception the owner chose to "nothing stored". Only the appearance is saved, never the username or games.
+- **The board is always a perfect square.** It scales with the screen but never stretches: the width always equals the height, on every screen size and in both layouts.
+- Unchanged: the grade colors and the blue better-move arrow.

@@ -148,3 +148,10 @@ function hexToRgb(hex: string): string {
   const n = parseInt(hex.slice(1), 16);
   return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`;
 }
+
+
+test('the board wrapper is locked to a square', () => {
+  setup();
+  const board = document.querySelector('.board') as HTMLElement;
+  expect(board.style.aspectRatio).toBe('1 / 1');
+});

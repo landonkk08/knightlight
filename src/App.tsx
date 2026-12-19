@@ -4,6 +4,7 @@ import { GameListScreen } from './ui/GameListScreen';
 import { AnalyzingScreen } from './ui/AnalyzingScreen';
 import { ReviewScreen } from './ui/review/ReviewScreen';
 import { useRecentGames } from './ui/useRecentGames';
+import { TopBar } from './ui/TopBar';
 import type { GameSummary } from './games/summary';
 import type { GameAnalysis } from './analysis/analyzeGame';
 import type { ParsedGame } from './game/parseGame';
@@ -25,49 +26,64 @@ function Session({ username, onChangeUser, onNotFound }: { username: string; onC
     if (recent.status === 'error' && recent.error === 'notFound') onNotFound();
   }, [recent.status, recent.error, onNotFound]);
 
-  if (view.name === 'analyzing') {
+  const crumbs = view.name === 'list' ? [username] : [username, `vs ${view.game.opponent}`];
+  return (
+    <>
+      <TopBar crumbs={crumbs} onHome={onChangeUser} />
+      {body()}
+    </>
+  );
+
+  function body() {
+    if (view.name === 'analyzing') {
+      return (
+        <AnalyzingScreen
+          game={view.game}
+          onCancel={() => setView({ name: 'list' })}
+          onDone={({ parsed, analysis }) => setView({ name: 'review', game: view.game, parsed, analysis })}
+        />
+      );
+    }
+    if (view.name === 'review') {
+      return (
+        <ReviewScreen
+          game={view.game}
+          analysis={view.analysis}
+          startFen={view.parsed.startFen}
+          onBack={() => setView({ name: 'list' })}
+        />
+      );
+    }
+    if (recent.status === 'error' && recent.error === 'network') {
+      return (
+        <main className="screen narrow">
+          <h1>Games for {username}</h1>
+          <p role="alert" className="error">
+            {NETWORK}
+          </p>
+          <div className="stack">
+            <button className="button primary" onClick={recent.retry}>
+              Retry
+            </button>
+            <button className="button" onClick={onChangeUser}>
+              Change user
+            </button>
+          </div>
+        </main>
+      );
+    }
     return (
-      <AnalyzingScreen
-        game={view.game}
-        onCancel={() => setView({ name: 'list' })}
-        onDone={({ parsed, analysis }) => setView({ name: 'review', game: view.game, parsed, analysis })}
+      <GameListScreen
+        username={username}
+        games={recent.games}
+        status={recent.status}
+        hasOlder={recent.hasOlder}
+        onLoadOlder={recent.loadOlder}
+        onOpen={(game) => setView({ name: 'analyzing', game })}
+        onBack={onChangeUser}
       />
     );
   }
-  if (view.name === 'review') {
-    return (
-      <ReviewScreen game={view.game} analysis={view.analysis} startFen={view.parsed.startFen} onBack={() => setView({ name: 'list' })} />
-    );
-  }
-  if (recent.status === 'error' && recent.error === 'network') {
-    return (
-      <main className="screen narrow">
-        <h1>Games for {username}</h1>
-        <p role="alert" className="error">
-          {NETWORK}
-        </p>
-        <div className="stack">
-          <button className="button primary" onClick={recent.retry}>
-            Retry
-          </button>
-          <button className="button" onClick={onChangeUser}>
-            Change user
-          </button>
-        </div>
-      </main>
-    );
-  }
-  return (
-    <GameListScreen
-      username={username}
-      games={recent.games}
-      status={recent.status}
-      hasOlder={recent.hasOlder}
-      onLoadOlder={recent.loadOlder}
-      onOpen={(game) => setView({ name: 'analyzing', game })}
-      onBack={onChangeUser}
-    />
-  );
 }
 
 export default function App() {
@@ -76,13 +92,16 @@ export default function App() {
 
   if (username === null) {
     return (
-      <UsernameScreen
-        error={error}
-        onSubmit={(name) => {
-          setError(undefined);
-          setUsername(name);
-        }}
-      />
+      <>
+        <TopBar crumbs={[]} />
+        <UsernameScreen
+          error={error}
+          onSubmit={(name) => {
+            setError(undefined);
+            setUsername(name);
+          }}
+        />
+      </>
     );
   }
   return (

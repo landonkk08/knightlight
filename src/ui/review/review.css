@@ -1,14 +1,14 @@
-.review-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+.review-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
 .small-link { font-size: 0.9rem; }
 
-.panel { background: #fff; border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; }
-.panel p { margin: 0 0 6px; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); padding: 12px 14px; color: var(--text-body); }
+.panel p { margin: 0 0 8px; line-height: 1.55; }
 .panel p:last-child { margin-bottom: 0; }
 
 /* Phone first: everything stacked, the arrow buttons right under the board. */
 .review-grid {
   display: grid;
-  gap: 10px;
+  gap: 12px;
   grid-template-columns: minmax(0, 1fr);
   grid-template-areas:
     'summary'
@@ -18,7 +18,8 @@
     'moves';
 }
 .review-summary { grid-area: summary; }
-.review-board { grid-area: board; display: flex; gap: 6px; }
+/* The board and eval bar sit in a row; the bar takes the board's height. */
+.review-board { grid-area: board; display: flex; gap: 8px; align-items: stretch; padding: 0 6px 6px 0; }
 .review-nav { grid-area: nav; display: flex; gap: 6px; justify-content: center; }
 .review-nav .button { flex: 1; max-width: 90px; font-size: 1.1rem; }
 .review-feedback { grid-area: feedback; }
@@ -36,39 +37,48 @@
     align-items: start;
   }
   .review-moves { max-height: none; height: 100%; min-height: 200px; }
+  /* Short, wide screens: keep the whole board in view. It shrinks evenly, so it stays square. */
+  .board { max-width: max(320px, calc(100svh - 150px)); }
 }
 
-.board { flex: 1; min-width: 0; }
+/* Always a perfect square: the width sets the height, and the parent can't stretch it. */
+.board {
+  flex: 1 1 0; min-width: 0; align-self: flex-start;
+  aspect-ratio: 1 / 1; height: auto;
+  border-radius: var(--r-board); overflow: hidden;
+  box-shadow: 6px 6px 0 color-mix(in srgb, var(--accent) 22%, transparent);
+}
 
 .evalbar {
-  width: 18px; flex: none; position: relative; border-radius: 4px; overflow: hidden;
-  background: #333; border: 1px solid #888; display: flex;
+  width: 14px; flex: none; position: relative; border-radius: var(--r-board); overflow: hidden;
+  background: #121022; border: 1px solid var(--line-strong); display: flex;
 }
 .evalbar.white { flex-direction: column-reverse; } /* White at the bottom when the player is White */
 .evalbar.black { flex-direction: column; }
-.evalbar-white { background: #f4f4f4; width: 100%; transition: height 200ms ease-out; }
+.evalbar-white { background: #F4F2FB; width: 100%; transition: height 200ms var(--ease); }
 .evalbar-text {
   position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(-90deg);
-  font-size: 10px; color: #888; mix-blend-mode: difference; white-space: nowrap;
+  font-family: var(--font-mono); font-size: 9px; color: #888; mix-blend-mode: difference; white-space: nowrap;
 }
 @media (prefers-reduced-motion: reduce) { .evalbar-white { transition: none; } }
 
-.summary-line { margin: 0 0 6px; }
-.grade-counts { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 0.9rem; }
-.grade-counts li { display: flex; align-items: center; gap: 4px; }
-.count { color: #fff; border-radius: 10px; padding: 0 7px; font-weight: 600; font-size: 0.8rem; }
+.summary-line { margin: 0 0 8px; color: var(--text); }
+.grade-counts { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 0.85rem; }
+.grade-counts li { display: flex; align-items: center; gap: 5px; }
+.count { color: #fff; border-radius: var(--r-sm); padding: 0 6px; font-weight: 700; font-size: 0.8rem; }
 
-.feedback-title { font-size: 1.05rem; }
-.badge { color: #fff; border-radius: 10px; padding: 1px 8px; font-size: 0.8rem; font-weight: 600; vertical-align: middle; }
-.verdict { font-weight: 600; }
-.threats { margin: 0 0 6px; padding-left: 18px; }
+.review-feedback .panel { border-top: 2px solid var(--accent); }
+.feedback-title { font-size: 1.1rem; font-weight: 700; color: var(--text); }
+.badge { color: #fff; border-radius: var(--r-sm); padding: 2px 8px; font-size: 0.78rem; font-weight: 700; vertical-align: middle; }
+.verdict { font-weight: 700; color: var(--text); }
+.threats { margin: 0 0 8px; padding-left: 18px; line-height: 1.5; }
 .button.small { min-height: 32px; padding: 4px 10px; font-size: 0.85rem; margin-left: 4px; }
 
-.move-list { list-style: none; margin: 0; padding: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.95rem; }
+.move-list { list-style: none; margin: 0; padding: 0; font-family: var(--font-mono); font-size: 0.9rem; }
 .move-row { display: grid; grid-template-columns: 36px 1fr 1fr; gap: 2px; }
 .move-no { color: var(--muted); padding: 4px 0; }
-.move-cell { text-align: left; padding: 4px 6px; border-radius: 4px; }
-.move { font: inherit; border: none; background: none; cursor: pointer; display: flex; align-items: center; gap: 6px; min-height: 32px; }
-.move:hover { background: #f3f4f6; }
-.move.current { background: #ddf4ff; font-weight: 600; }
-.dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.move-cell { text-align: left; padding: 4px 6px; border-radius: var(--r-sm); }
+.move { border: none; background: none; color: var(--text-body); cursor: pointer; display: flex; align-items: center; gap: 6px; min-height: 32px; }
+.move:hover { background: var(--hover); }
+.move.current { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--text); font-weight: 600; }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 2px; flex: none; }

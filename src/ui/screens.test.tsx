@@ -1,3 +1,4 @@
+import { TopBar } from './TopBar';
 import { render, screen, renderHook, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { UsernameScreen } from './UsernameScreen';
@@ -136,5 +137,34 @@ describe('useRecentGames', () => {
     await waitFor(() => expect(result.current.status).toBe('ready'));
     expect(result.current.games).toEqual([]);
     expect(result.current.hasOlder).toBe(false);
+  });
+});
+
+
+describe('Appearance menu', () => {
+  beforeEach(() => localStorage.clear());
+
+  test('choosing Light and an accent saves only the appearance', async () => {
+    render(<TopBar crumbs={['magnus']} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Appearance' }));
+    await userEvent.click(screen.getByRole('radio', { name: 'Light' }));
+    await userEvent.click(screen.getByRole('radio', { name: 'Rose' }));
+    expect(JSON.parse(localStorage.getItem('chess-review-appearance')!)).toEqual({ theme: 'light', accent: 'rose' });
+    expect(document.documentElement.dataset.theme).toBe('light');
+    expect(Object.keys(localStorage)).toEqual(['chess-review-appearance']);
+  });
+
+  test('Escape closes the menu', async () => {
+    render(<TopBar crumbs={[]} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Appearance' }));
+    expect(screen.getByRole('radio', { name: 'Dark' })).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('radio', { name: 'Dark' })).not.toBeInTheDocument();
+  });
+
+  test('the top bar shows the name and where you are', () => {
+    render(<TopBar crumbs={['magnus', 'vs hikaru']} />);
+    expect(screen.getByText('Chess Review')).toBeInTheDocument();
+    expect(screen.getByText('vs hikaru')).toBeInTheDocument();
   });
 });
