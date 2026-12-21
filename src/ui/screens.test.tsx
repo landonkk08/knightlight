@@ -1,10 +1,11 @@
+import { useState, type ComponentProps } from 'react';
 import { TopBar } from './TopBar';
-import { render, screen, renderHook, waitFor } from '@testing-library/react';
+import { act, render, screen, renderHook, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { UsernameScreen } from './UsernameScreen';
 import { GameListScreen, timeControlLabel } from './GameListScreen';
 import { useRecentGames } from './useRecentGames';
-import { toSummary, type GameSummary } from '../games/summary';
+import { NO_FILTERS, toSummary, type GameSummary } from '../games/summary';
 import type { ChessComGame } from '../chesscom/types';
 import month from '../test/fixtures/month.json';
 import * as parser from '../game/parseGame';
@@ -45,24 +46,30 @@ describe('timeControlLabel', () => {
   });
 });
 
+/** The list with its filters held by a parent, as in the app. */
+function List(props: Omit<ComponentProps<typeof GameListScreen>, 'filters' | 'onFiltersChange'>) {
+  const [filters, setFilters] = useState(NO_FILTERS);
+  return <GameListScreen {...props} filters={filters} onFiltersChange={setFilters} />;
+}
+
 describe('GameListScreen', () => {
   const props = { username: 'TestUser', games, status: 'ready' as const, hasOlder: false, onLoadOlder: vi.fn(), onBack: vi.fn() };
 
   test('lists each game with opponent, time control and result', () => {
-    render(<GameListScreen {...props} onOpen={vi.fn()} />);
+    render(<List {...props} onOpen={vi.fn()} />);
     const rows = screen.getAllByRole('button', { name: /^vs / });
     expect(rows).toHaveLength(3);
     expect(screen.getByRole('button', { name: /vs knightrider \(801\).*Rapid 10\|0.*Loss/ })).toBeInTheDocument();
   });
 
   test('the result filter hides other results', async () => {
-    render(<GameListScreen {...props} onOpen={vi.fn()} />);
+    render(<List {...props} onOpen={vi.fn()} />);
     await userEvent.selectOptions(screen.getByLabelText('Result'), 'loss');
     expect(screen.getAllByRole('button', { name: /^vs / })).toHaveLength(1);
   });
 
   test('filters with no matches show a message and a way back', async () => {
-    render(<GameListScreen {...props} onOpen={vi.fn()} />);
+    render(<List {...props} onOpen={vi.fn()} />);
     await userEvent.selectOptions(screen.getByLabelText('Time control'), 'daily');
     expect(screen.getByText('No games match these filters.')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
@@ -71,21 +78,41 @@ describe('GameListScreen', () => {
 
   test('clicking a game opens it', async () => {
     const onOpen = vi.fn();
-    render(<GameListScreen {...props} onOpen={onOpen} />);
+    render(<List {...props} onOpen={onOpen} />);
     await userEvent.click(screen.getByRole('button', { name: /vs drawish/ }));
     expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ opponent: 'drawish' }));
   });
 
   test('offers older games when there are more months', async () => {
     const onLoadOlder = vi.fn();
-    render(<GameListScreen {...props} hasOlder onLoadOlder={onLoadOlder} onOpen={vi.fn()} />);
+    render(<List {...props} hasOlder onLoadOlder={onLoadOlder} onOpen={vi.fn()} />);
     await userEvent.click(screen.getByRole('button', { name: 'Load older games' }));
     expect(onLoadOlder).toHaveBeenCalled();
   });
 
   test('shows a loading message', () => {
-    render(<GameListScreen {...props} games={[]} status="loading" onOpen={vi.fn()} />);
+    render(<List {...props} games={[]} status="loading" onOpen={vi.fn()} />);
     expect(screen.getByText('Loading your games…')).toBeInTheDocument();
+  });
+
+  test('shows 3 placeholder rows while loading, below any games already there', () => {
+    const { container, rerender } = render(<List {...props} status="loading" onOpen={vi.fn()} />);
+    expect(screen.getAllByRole('button', { name: /^vs / })).toHaveLength(3);
+    expect(container.querySelectorAll('.game-row.skeleton')).toHaveLength(3);
+    rerender(<List {...props} onOpen={vi.fn()} />);
+    expect(container.querySelectorAll('.skeleton')).toHaveLength(0);
+  });
+
+  test('a failed older month keeps the games and says so', () => {
+    render(<List {...props} status="error" hasOlder onOpen={vi.fn()} />);
+    expect(screen.getAllByRole('button', { name: /^vs / })).toHaveLength(3);
+    expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load older games. Try again.");
+    expect(screen.getByRole('button', { name: 'Load older games' })).toBeEnabled();
+  });
+
+  test('no recent games, but older months to try', () => {
+    render(<List {...props} games={[]} hasOlder onOpen={vi.fn()} />);
+    expect(screen.getByText('No games in the latest months. Try loading older ones.')).toBeInTheDocument();
   });
 });
 
@@ -143,6 +170,46 @@ describe('useRecentGames', () => {
     expect(result.current.games).toHaveLength(3);
     expect(spy).not.toHaveBeenCalled();
     spy.mockRestore();
+  });
+
+  test('shows the newest month while older ones are still on their way', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const fn = stubFetch({
+      [`${A}/archives`]: { status: 200, body: { archives: [`${A}/2026/11`, `${A}/2026/12`] } },
+      [`${A}/2026/12`]: { status: 200, body: month },
+      [`${A}/2026/11`]: { status: 200, body: { games: [] } },
+    });
+    const answer = fn.getMockImplementation()!;
+    fn.mockImplementation(async (url: string) => {
+      if (url.endsWith('/11')) await gate;
+      return answer(url);
+    });
+    const { result } = renderHook(() => useRecentGames('TestUser'));
+    await waitFor(() => expect(result.current.games).toHaveLength(3));
+    expect(result.current.status).toBe('loading');
+    release();
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(result.current.games).toHaveLength(3);
+  });
+
+  test('when an older month fails, the games already shown stay and it can be tried again', async () => {
+    const routes = {
+      [`${A}/archives`]: { status: 200, body: { archives: [`${A}/2026/11`, `${A}/2026/12`] } },
+      [`${A}/2026/12`]: { status: 200, body: month },
+      [`${A}/2026/11`]: { status: 404, body: {} },
+    };
+    stubFetch(routes);
+    const { result } = renderHook(() => useRecentGames('TestUser'));
+    await waitFor(() => expect(result.current.status).toBe('error'));
+    expect(result.current.games).toHaveLength(3);
+    expect(result.current.hasOlder).toBe(true);
+    routes[`${A}/2026/11`] = { status: 200, body: { games: [] } };
+    act(() => result.current.loadOlder());
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(result.current.error).toBeUndefined();
+    expect(result.current.games).toHaveLength(3);
+    expect(result.current.hasOlder).toBe(false);
   });
 
   test('a user with no games at all is ready with an empty list', async () => {

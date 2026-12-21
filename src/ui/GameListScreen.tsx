@@ -1,5 +1,4 @@
-import { useState } from 'react';
-import { filterGames, type GameFilters, type GameSummary } from '../games/summary';
+import { filterGames, NO_FILTERS, type GameFilters, type GameSummary } from '../games/summary';
 import { parseTimeControl } from '../game/parseGame';
 
 const CLASS_NAME: Record<GameSummary['timeClass'], string> = { bullet: 'Bullet', blitz: 'Blitz', rapid: 'Rapid', daily: 'Daily' };
@@ -12,20 +11,19 @@ export function timeControlLabel(timeClass: GameSummary['timeClass'], timeContro
   return `${CLASS_NAME[timeClass]} ${base}|${tc.increment}`;
 }
 
-const NO_FILTERS: GameFilters = { timeClass: 'all', result: 'all' };
-
 type Props = {
   username: string;
   games: GameSummary[];
   status: 'loading' | 'ready' | 'error';
   hasOlder: boolean;
+  filters: GameFilters;
+  onFiltersChange: (f: GameFilters) => void;
   onLoadOlder: () => void;
   onOpen: (game: GameSummary) => void;
   onBack: () => void;
 };
 
-export function GameListScreen({ username, games, status, hasOlder, onLoadOlder, onOpen, onBack }: Props) {
-  const [filters, setFilters] = useState<GameFilters>(NO_FILTERS);
+export function GameListScreen({ username, games, status, hasOlder, filters, onFiltersChange, onLoadOlder, onOpen, onBack }: Props) {
   const shown = filterGames(games, filters);
 
   return (
@@ -43,7 +41,7 @@ export function GameListScreen({ username, games, status, hasOlder, onLoadOlder,
           <select
             className="input"
             value={filters.timeClass}
-            onChange={(e) => setFilters({ ...filters, timeClass: e.target.value as GameFilters['timeClass'] })}
+            onChange={(e) => onFiltersChange({ ...filters, timeClass: e.target.value as GameFilters['timeClass'] })}
           >
             <option value="all">All</option>
             <option value="bullet">Bullet</option>
@@ -57,7 +55,7 @@ export function GameListScreen({ username, games, status, hasOlder, onLoadOlder,
           <select
             className="input"
             value={filters.result}
-            onChange={(e) => setFilters({ ...filters, result: e.target.value as GameFilters['result'] })}
+            onChange={(e) => onFiltersChange({ ...filters, result: e.target.value as GameFilters['result'] })}
           >
             <option value="all">All</option>
             <option value="win">Win</option>
@@ -69,12 +67,16 @@ export function GameListScreen({ username, games, status, hasOlder, onLoadOlder,
 
       {status === 'loading' && games.length === 0 && <p className="muted">Loading your games…</p>}
 
-      {status === 'ready' && games.length === 0 && <p className="muted">No finished games found for this account yet.</p>}
+      {status === 'ready' && games.length === 0 && (
+        <p className="muted">
+          {hasOlder ? 'No games in the latest months. Try loading older ones.' : 'No finished games found for this account yet.'}
+        </p>
+      )}
 
-      {games.length > 0 && shown.length === 0 && (
+      {status !== 'loading' && games.length > 0 && shown.length === 0 && (
         <div className="empty">
           <p>No games match these filters.</p>
-          <button className="button" onClick={() => setFilters(NO_FILTERS)}>
+          <button className="button" onClick={() => onFiltersChange(NO_FILTERS)}>
             Clear filters
           </button>
         </div>
@@ -93,7 +95,22 @@ export function GameListScreen({ username, games, status, hasOlder, onLoadOlder,
             </button>
           </li>
         ))}
+        {status === 'loading' &&
+          [0, 1, 2].map((i) => (
+            <li key={`skeleton-${i}`} aria-hidden="true">
+              <div className="game-row skeleton">
+                <span className="bone" />
+                <span className="bone short" />
+              </div>
+            </li>
+          ))}
       </ul>
+
+      {status === 'error' && (
+        <p role="alert" className="error list-error">
+          Couldn't load older games. Try again.
+        </p>
+      )}
 
       {hasOlder && (
         <button className="button" onClick={onLoadOlder} disabled={status === 'loading'}>

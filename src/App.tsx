@@ -1,11 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { UsernameScreen } from './ui/UsernameScreen';
 import { GameListScreen } from './ui/GameListScreen';
 import { AnalyzingScreen } from './ui/AnalyzingScreen';
 import { ReviewScreen } from './ui/review/ReviewScreen';
 import { useRecentGames } from './ui/useRecentGames';
 import { TopBar } from './ui/TopBar';
-import type { GameSummary } from './games/summary';
+import { NO_FILTERS, type GameSummary } from './games/summary';
 import type { GameAnalysis } from './analysis/analyzeGame';
 import type { ParsedGame } from './game/parseGame';
 
@@ -21,6 +21,12 @@ type View =
 function Session({ username, onChangeUser, onNotFound }: { username: string; onChangeUser: () => void; onNotFound: () => void }) {
   const recent = useRecentGames(username);
   const [view, setView] = useState<View>({ name: 'list' });
+  // Kept here so coming back from a review finds the list as it was left.
+  const [filters, setFilters] = useState(NO_FILTERS);
+  const listScroll = useRef(0);
+  useLayoutEffect(() => {
+    window.scrollTo(0, view.name === 'list' ? listScroll.current : 0);
+  }, [view.name]);
 
   useEffect(() => {
     if (recent.status === 'error' && recent.error === 'notFound') onNotFound();
@@ -54,7 +60,7 @@ function Session({ username, onChangeUser, onNotFound }: { username: string; onC
         />
       );
     }
-    if (recent.status === 'error' && recent.error === 'network') {
+    if (recent.status === 'error' && recent.error === 'network' && recent.games.length === 0) {
       return (
         <main className="screen narrow">
           <h1>Games for {username}</h1>
@@ -79,7 +85,12 @@ function Session({ username, onChangeUser, onNotFound }: { username: string; onC
         status={recent.status}
         hasOlder={recent.hasOlder}
         onLoadOlder={recent.loadOlder}
-        onOpen={(game) => setView({ name: 'analyzing', game })}
+        filters={filters}
+        onFiltersChange={setFilters}
+        onOpen={(game) => {
+          listScroll.current = window.scrollY;
+          setView({ name: 'analyzing', game });
+        }}
         onBack={onChangeUser}
       />
     );

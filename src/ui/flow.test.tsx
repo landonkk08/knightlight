@@ -6,6 +6,7 @@ import App from '../App';
 import type { Engine } from '../engine/engine';
 import type { PositionEval } from '../analysis/types';
 import type { GameSummary } from '../games/summary';
+import month from '../test/fixtures/month.json';
 
 /** Fake engine; `gate` lets a test hold each analysis until released. */
 function fakeEngine(gate?: () => Promise<void>) {
@@ -138,5 +139,50 @@ describe('App', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Show my games' }));
     expect(await screen.findByText("Couldn't reach chess.com. Check your connection and try again.", undefined, { timeout: 3000 })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+  });
+});
+
+describe('coming back from a review', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  /** An engine worker that answers every position at once. */
+  class QuickWorker {
+    onmessage: ((ev: MessageEvent) => void) | null = null;
+    postMessage(cmd: string) {
+      const reply = (line: string) => queueMicrotask(() => this.onmessage?.({ data: line } as MessageEvent));
+      if (cmd === 'uci') reply('uciok');
+      else if (cmd === 'isready') reply('readyok');
+      else if (cmd.startsWith('go')) {
+        reply('info depth 1 multipv 1 score cp 0 pv e2e4');
+        reply('bestmove e2e4');
+      }
+    }
+    terminate() {}
+  }
+
+  test('the filters and scroll position are kept, and the review starts at the top', async () => {
+    vi.stubGlobal('Worker', QuickWorker);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) => {
+        const body = url.endsWith('/archives') ? { archives: ['https://api.chess.com/pub/player/testuser/games/2026/12'] } : month;
+        return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body) });
+      }),
+    );
+    const scrollTo = vi.mocked(window.scrollTo);
+    render(<App />);
+    await userEvent.type(screen.getByLabelText('chess.com username'), 'TestUser');
+    await userEvent.click(screen.getByRole('button', { name: 'Show my games' }));
+    await screen.findAllByRole('button', { name: /^vs / });
+    await userEvent.selectOptions(screen.getByLabelText('Result'), 'loss');
+
+    vi.stubGlobal('scrollY', 740);
+    scrollTo.mockClear();
+    await userEvent.click(screen.getByRole('button', { name: /^vs / }));
+    expect(scrollTo).toHaveBeenLastCalledWith(0, 0);
+    await userEvent.click(await screen.findByRole('button', { name: '← Back to games' }));
+    expect(screen.getByLabelText('Result')).toHaveValue('loss');
+    expect(screen.getAllByRole('button', { name: /^vs / })).toHaveLength(1);
+    expect(scrollTo).toHaveBeenLastCalledWith(0, 740);
   });
 });

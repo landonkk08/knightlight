@@ -52,6 +52,8 @@ export type GameFilters = {
   result: 'all' | GameResult;
 };
 
+export const NO_FILTERS: GameFilters = { timeClass: 'all', result: 'all' };
+
 export function filterGames(games: GameSummary[], f: GameFilters): GameSummary[] {
   return games.filter(
     (g) => (f.timeClass === 'all' || g.timeClass === f.timeClass) && (f.result === 'all' || g.result === f.result),

@@ -113,6 +113,14 @@ label { color: var(--text-body); }
 .game-result.loss { color: var(--danger); }
 .game-result.draw { color: var(--muted); }
 
+/* Placeholder rows while games load; same height as a real row */
+.game-row.skeleton { cursor: default; min-height: 66px; animation: pulse 1.2s ease-in-out infinite alternate; }
+.game-row.skeleton:hover { border-color: var(--line); transform: none; }
+.bone { height: 12px; width: 55%; border-radius: var(--r-sm); background: var(--line-strong); }
+.bone.short { width: 48px; }
+@keyframes pulse { from { opacity: 0.45; } to { opacity: 0.9; } }
+.list-error { margin-bottom: 10px; }
+
 /* Analysis wait: a centered loading screen */
 .loading { text-align: center; }
 .loading .mark { width: 56px; height: 56px; font-size: 38px; margin: 0 auto 20px; border-radius: 6px; }
@@ -122,5 +130,6 @@ label { color: var(--text-body); }
 
 @media (prefers-reduced-motion: reduce) {
   .progress-fill, .game-row { transition: none; }
+  .game-row.skeleton { animation: none; }
   .game-row:hover { transform: none; }
 }

@@ -6,6 +6,7 @@ const ENOUGH_GAMES = 20;
 const MAX_FIRST_MONTHS = 3;
 
 export type RecentGames = {
+  /** What has arrived so far; can already hold games while more are loading, or after an error. */
   games: GameSummary[];
   status: 'loading' | 'ready' | 'error';
   error?: 'notFound' | 'network';
@@ -32,6 +33,7 @@ export function useRecentGames(username: string): RecentGames {
     alive.current = true;
     let cancelled = false;
     setGames([]);
+    setRemaining([]);
     setStatus('loading');
     setError(undefined);
     (async () => {
@@ -43,10 +45,12 @@ export function useRecentGames(username: string): RecentGames {
         while (left.length > 0 && months < MAX_FIRST_MONTHS && found.length < ENOUGH_GAMES) {
           found = found.concat(await loadMonth(left.pop()!, username));
           months++;
+          if (cancelled) return;
+          // Show each month as it arrives.
+          setGames(sortNewestFirst(found));
+          setRemaining([...left]);
         }
         if (cancelled) return;
-        setGames(sortNewestFirst(found));
-        setRemaining(left);
         setStatus('ready');
       } catch (e) {
         if (cancelled) return;
@@ -65,6 +69,7 @@ export function useRecentGames(username: string): RecentGames {
     const left = [...remaining];
     const url = left.pop()!;
     setStatus('loading');
+    setError(undefined);
     loadMonth(url, username)
       .then((more) => {
         if (!alive.current) return;
