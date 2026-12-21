@@ -2,6 +2,8 @@ import { render, screen, within, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ReviewScreen } from './ReviewScreen';
 import { GRADE_INFO } from '../grades';
+import { GRADE_OPENERS } from '../../voice/phrases';
+import { fenAfterLine } from '../../analysis/line';
 import { parseGame } from '../../game/parseGame';
 import type { GameAnalysis, MoveReview } from '../../analysis/analyzeGame';
 import type { GameSummary } from '../../games/summary';
@@ -54,8 +56,23 @@ const analysis: GameAnalysis = {
     review(0, { bestReplyUci: 'e7e5', bestReplySan: 'e5' }),
     review(1, {}),
     review(2, { opponentVerdict: 'strong', bestReplyUci: 'b8c6', bestReplySan: 'Nc6' }),
-    review(3, { grade: 'mistake', bestMoveUci: 'g8f6', bestMoveSan: 'Nf6', winBefore: 48, winAfter: 33, whiteWinAfter: 67 }),
-    review(4, { opponentVerdict: 'mistake', bestReplyUci: 'g8f6', bestReplySan: 'Nf6' }),
+    review(3, {
+      grade: 'mistake',
+      bestMoveUci: 'g8f6',
+      bestMoveSan: 'Nf6',
+      winBefore: 48,
+      winAfter: 33,
+      whiteWinAfter: 67,
+      bestLineUci: ['g8f6', 'b1c3', 'f8b4'],
+      bestLineSan: ['Nf6', 'Nc3', 'Bb4'],
+    }),
+    review(4, {
+      opponentVerdict: 'mistake',
+      bestReplyUci: 'g8f6',
+      bestReplySan: 'Nf6',
+      bestReplyLineUci: ['g8f6', 'd2d3', 'f8c5'],
+      bestReplyLineSan: ['Nf6', 'd3', 'Bc5'],
+    }),
     review(5, {}),
   ],
 };
@@ -78,7 +95,9 @@ test('stepping forward to a mistake shows the grade, the better move and the tim
   const fb = feedback();
   expect(fb).toHaveTextContent('2… Nc6');
   expect(fb).toHaveTextContent('Mistake');
-  expect(fb).toHaveTextContent('Better: Nf6');
+  expect(GRADE_OPENERS.mistake.some((o) => fb.textContent!.includes(o))).toBe(true);
+  expect(fb).toHaveTextContent('Nf6');
+  expect(fb).toHaveTextContent('Coach tip');
   expect(fb).toHaveTextContent('Win chance 48% → 33%');
   expect(fb).toHaveTextContent('17s spent · 4:41 left');
 });
@@ -87,7 +106,8 @@ test('a best move does not offer a better move', async () => {
   const { feedback } = setup();
   for (let i = 0; i < 2; i++) fireEvent.keyDown(window, { key: 'ArrowRight' });
   expect(feedback()).toHaveTextContent('Best');
-  expect(feedback()).not.toHaveTextContent('Better:');
+  expect(screen.queryByRole('button', { name: 'Show better move' })).not.toBeInTheDocument();
+  expect(feedback()).not.toHaveTextContent('Coach tip');
 });
 
 test('an opponent move shows the verdict, the threats and the best reply', async () => {
@@ -96,7 +116,8 @@ test('an opponent move shows the verdict, the threats and the best reply', async
   const fb = feedback();
   expect(fb).toHaveTextContent('3. Bc4');
   expect(fb).toHaveTextContent("Opponent's mistake: a chance for you");
-  expect(fb).toHaveTextContent('Your best reply: Nf6');
+  expect(fb).toHaveTextContent('Nf6');
+  expect(screen.getByRole('button', { name: 'Show best reply' }).getAttribute('aria-pressed')).toBe('true');
 });
 
 test('ArrowLeft goes back', () => {
@@ -188,4 +209,45 @@ test('stepping never scrolls the page', () => {
   for (let i = 0; i < 3; i++) fireEvent.keyDown(window, { key: 'ArrowRight' });
   expect(spy).not.toHaveBeenCalled();
   delete (Element.prototype as Partial<Element>).scrollIntoView;
+});
+
+test('the engine line can be stepped through on the board', async () => {
+  setup();
+  for (let i = 0; i < 4; i++) fireEvent.keyDown(window, { key: 'ArrowRight' });
+  const line = screen.getByRole('group', { name: 'Engine line' });
+  expect(line).toHaveTextContent('2… Nf6 3. Nc3 Bb4');
+  await userEvent.click(within(line).getByRole('button', { name: /Nc3/ }));
+  expect(boardFen()).toBe(fenAfterLine(parsed.plies[3].fenBefore, ['g8f6', 'b1c3', 'f8b4'], 2).fen);
+  expect(within(line).getByRole('button', { name: /Nc3/ }).getAttribute('aria-pressed')).toBe('true');
+  // Moving on in the game leaves the line view.
+  fireEvent.keyDown(window, { key: 'ArrowRight' });
+  expect(boardFen()).toBe(parsed.plies[4].fenAfter);
+});
+
+test('after an opponent move, the line starts from your best reply', async () => {
+  setup();
+  for (let i = 0; i < 5; i++) fireEvent.keyDown(window, { key: 'ArrowRight' });
+  const line = screen.getByRole('group', { name: 'Engine line from your best reply' });
+  expect(line).toHaveTextContent('3… Nf6 4. d3 Bc5');
+  await userEvent.click(within(line).getByRole('button', { name: /Bc5/ }));
+  expect(boardFen()).toBe(fenAfterLine(parsed.plies[4].fenAfter, ['g8f6', 'd2d3', 'f8c5'], 3).fen);
+});
+
+test('the same move always gets the same coach words', () => {
+  const { feedback } = setup();
+  for (let i = 0; i < 4; i++) fireEvent.keyDown(window, { key: 'ArrowRight' });
+  const first = feedback().textContent;
+  fireEvent.keyDown(window, { key: 'ArrowRight' });
+  fireEvent.keyDown(window, { key: 'ArrowLeft' });
+  expect(feedback().textContent).toBe(first);
+});
+
+test('coming back to a move starts fresh, not in the engine line', async () => {
+  setup();
+  for (let i = 0; i < 4; i++) fireEvent.keyDown(window, { key: 'ArrowRight' });
+  await userEvent.click(within(screen.getByRole('group', { name: 'Engine line' })).getByRole('button', { name: /Nc3/ }));
+  fireEvent.keyDown(window, { key: 'ArrowRight' });
+  fireEvent.keyDown(window, { key: 'ArrowLeft' });
+  expect(boardFen()).toBe(parsed.plies[3].fenAfter);
+  expect(within(screen.getByRole('group', { name: 'Engine line' })).getByRole('button', { name: /Nc3/ }).getAttribute('aria-pressed')).toBe('false');
 });

@@ -70,7 +70,7 @@
 .review-feedback .panel { border-top: 2px solid var(--accent); }
 .feedback-title { font-size: 1.1rem; font-weight: 700; color: var(--text); }
 .badge { color: #fff; border-radius: var(--r-sm); padding: 2px 8px; font-size: 0.78rem; font-weight: 700; vertical-align: middle; }
-.verdict { font-weight: 700; color: var(--text); }
+.badge.verdict { font-weight: 700; }
 .threats { margin: 0 0 8px; padding-left: 18px; line-height: 1.5; }
 .button.small { min-height: 32px; padding: 4px 10px; font-size: 0.85rem; margin-left: 4px; }
 
@@ -82,3 +82,27 @@
 .move:hover { background: var(--hover); }
 .move.current { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--text); font-weight: 600; }
 .dot { display: inline-block; width: 8px; height: 8px; border-radius: 2px; flex: none; }
+
+/* Coach text */
+.coach { color: var(--text-body); font-size: 0.98rem; line-height: 1.6; }
+.coach-tip {
+  display: flex; flex-direction: column; gap: 2px;
+  padding: 8px 12px; background: var(--surface-2); border-left: 3px solid var(--accent);
+  border-radius: 0 var(--r-md) var(--r-md) 0; color: var(--text-body); line-height: 1.5;
+}
+.coach-tip .label { color: var(--accent-text); }
+.button.small.first { margin-left: 0; }
+.small-print { font-size: 0.85rem; }
+
+/* Engine line: tap a move to see that position */
+.engine-line { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 10px; }
+.engine-line-moves { display: flex; flex-wrap: wrap; gap: 4px; }
+.line-move {
+  font-family: var(--font-mono); font-size: 0.85rem; cursor: pointer;
+  padding: 4px 8px; min-height: 30px; border-radius: var(--r-sm);
+  background: var(--surface-2); border: 1px solid var(--line); color: var(--text);
+}
+.line-move:hover { border-color: var(--accent); }
+.line-move.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.line-no { color: var(--muted); }
+.line-move.on .line-no { color: inherit; opacity: 0.7; }

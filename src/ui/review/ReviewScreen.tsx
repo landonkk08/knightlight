@@ -6,6 +6,7 @@ import { EvalBar } from './EvalBar';
 import { MoveList } from './MoveList';
 import { FeedbackBox } from './FeedbackBox';
 import { GameSummaryBar } from './GameSummaryBar';
+import { fenAfterLine } from '../../analysis/line';
 import './review.css';
 
 type Props = { game: GameSummary; analysis: GameAnalysis; startFen: string; onBack: () => void };
@@ -26,8 +27,18 @@ export function ReviewScreen({ game, analysis, startFen, onBack }: Props) {
   const defaultArrow = review !== null && !mine && review.bestReplyUci !== null;
   const [arrowOverride, setArrowOverride] = useState<{ at: number; on: boolean } | null>(null);
   const showArrow = arrowOverride && arrowOverride.at === current ? arrowOverride.on : defaultArrow;
+  // Which move of the engine line is on the board; tied to the current move so stepping resets it.
+  const [lineView, setLineView] = useState<{ at: number; step: number | null } | null>(null);
+  const lineStep = lineView && lineView.at === current ? lineView.step : null;
 
-  const go = useCallback((i: number) => setCurrent(Math.max(-1, Math.min(last, i))), [last]);
+  // Any step to another move leaves the engine line view.
+  const go = useCallback(
+    (i: number) => {
+      setLineView(null);
+      setCurrent(Math.max(-1, Math.min(last, i)));
+    },
+    [last],
+  );
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -35,9 +46,11 @@ export function ReviewScreen({ game, analysis, startFen, onBack }: Props) {
       if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
       if (e.key === 'ArrowRight') {
         e.preventDefault();
+        setLineView(null);
         setCurrent((c) => Math.min(last, c + 1));
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault();
+        setLineView(null);
         setCurrent((c) => Math.max(-1, c - 1));
       }
     }
@@ -62,6 +75,14 @@ export function ReviewScreen({ game, analysis, startFen, onBack }: Props) {
       lastMove = { from: review.ply.from, to: review.ply.to };
       if (!mine && showArrow && review.bestReplyUci) arrow = uciSquares(review.bestReplyUci);
     }
+  }
+  if (review && lineStep !== null) {
+    const start = mine ? review.ply.fenBefore : review.ply.fenAfter;
+    const line = mine ? review.bestLineUci : review.bestReplyLineUci;
+    const shown = fenAfterLine(start, line, lineStep + 1);
+    fen = shown.fen;
+    lastMove = shown.lastMove ?? undefined;
+    arrow = undefined;
   }
   const whiteWin = review ? review.whiteWinAfter : analysis.whiteWinStart;
 
@@ -105,8 +126,14 @@ export function ReviewScreen({ game, analysis, startFen, onBack }: Props) {
           <FeedbackBox
             review={review}
             mine={mine}
+            seed={`${game.id}:${current}`}
             showArrow={showArrow}
-            onToggleArrow={() => setArrowOverride({ at: current, on: !showArrow })}
+            onToggleArrow={() => {
+              setLineView(null);
+              setArrowOverride({ at: current, on: !showArrow });
+            }}
+            lineStep={lineStep}
+            onLineStep={(step) => setLineView({ at: current, step })}
           />
         </div>
 

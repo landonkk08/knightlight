@@ -13,8 +13,6 @@ export const GRADE_INFO: Record<Grade, { label: string; color: string }> = {
   missedWin: { label: 'Missed win', color: '#8250df' },
 };
 
-/** Grades where the better move is worth showing by default. */
-
 /** Grades where the move was already the best (or as good), so there is no "better move". */
 export const NO_BETTER_MOVE: Grade[] = ['brilliant', 'great', 'best'];
 
