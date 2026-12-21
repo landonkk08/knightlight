@@ -36,3 +36,6 @@ export const ALL_GRADES: Grade[] = [
   'blunder',
   'missedWin',
 ];
+
+/** Grades where the move was already the best (or as good), so there is no "better move". */
+export const NO_BETTER_MOVE: Grade[] = ['brilliant', 'great', 'best'];

@@ -1,11 +1,9 @@
 import { useMemo } from 'react';
 import type { MoveReview } from '../../analysis/analyzeGame';
-import type { Fact } from '../../analysis/facts';
-import { ideaFacts, myMoveFacts } from '../../analysis/explain';
-import { opponentFacts } from '../../analysis/threats';
 import { formatClock } from '../../game/parseGame';
-import { coachMyMove, coachOpponentMove } from '../../voice/coach';
-import { GRADE_INFO, NO_BETTER_MOVE, VERDICT_INFO } from '../grades';
+import { coachReview } from '../../voice/coachReview';
+import { NO_BETTER_MOVE } from '../../analysis/types';
+import { GRADE_INFO, VERDICT_INFO } from '../grades';
 import { EngineLine } from './EngineLine';
 import { moveLabel } from './moveText';
 
@@ -27,34 +25,8 @@ function timeLine(r: MoveReview): string | null {
   return `${spent} spent · ${formatClock(clockAfter)} left`;
 }
 
-function useCoach(review: MoveReview | null, mine: boolean, seed: string) {
-  return useMemo(() => {
-    if (!review) return null;
-    const draw: Fact[] = review.draw ? [{ kind: 'draw', how: review.draw }] : [];
-    if (mine && review.grade) {
-      const better =
-        !NO_BETTER_MOVE.includes(review.grade) && review.bestMoveUci && review.bestMoveSan
-          ? ideaFacts(review.ply.fenBefore, review.bestMoveUci)
-          : null;
-      return coachMyMove({
-        grade: review.grade,
-        facts: [...draw, ...myMoveFacts(review.ply, review.opponentReplyUci, review.forcedMate, review.grade)],
-        better,
-        seed,
-      });
-    }
-    if (!review.opponentVerdict) return null;
-    return coachOpponentMove({
-      verdict: review.opponentVerdict,
-      facts: [...draw, ...opponentFacts(review.ply, review.forcedMate, review.bestReplyUci)],
-      reply: review.bestReplyUci ? ideaFacts(review.ply.fenAfter, review.bestReplyUci) : null,
-      seed,
-    });
-  }, [review, mine, seed]);
-}
-
 export function FeedbackBox({ review, mine, seed, showArrow, onToggleArrow, lineStep, onLineStep }: Props) {
-  const coach = useCoach(review, mine, seed);
+  const coach = useMemo(() => review && coachReview(review, seed), [review, seed]);
 
   if (!review) {
     return (

@@ -1,5 +1,5 @@
 import { coachMyMove, coachOpponentMove, pick } from './coach';
-import { IDEA_CLAUSES, MY_MOVE_SENTENCES, THEIR_MOVE_SENTENCES } from './phrases';
+import { IDEA_CLAUSES, MY_MOVE_SENTENCES, THEIR_IDEA_CLAUSES, THEIR_MOVE_SENTENCES } from './phrases';
 import type { Fact } from '../analysis/facts';
 import { ALL_GRADES } from '../analysis/types';
 
@@ -79,6 +79,10 @@ test('every phrasing of every fact reads as a clean sentence and names what the 
   }
 });
 
+test('the opponent’s ideas are told from their side', () => {
+  for (const f of SAMPLES) for (const c of THEIR_IDEA_CLAUSES[f.kind]?.(f as never) ?? []) expect(c).not.toMatch(f.kind === 'defends' ? /your/ : /their/);
+});
+
 test('every idea clause fits after "it" and names what it carries', () => {
   for (const f of SAMPLES) {
     if ('takeable' in f) continue; // only said about the opponent's forks
@@ -143,7 +147,7 @@ test('every grade and verdict reads cleanly, with and without facts', () => {
       out.lines.forEach(checkText);
       if (out.tip) checkText(out.tip);
     }
-  for (const verdict of ['strong', 'solid', 'slip', 'mistake', 'checkmate'] as const)
+  for (const verdict of ['strong', 'solid', 'slip', 'mistake', 'checkmate', 'draw'] as const)
     for (const seed of ['1', '2', '3']) {
       const out = coachOpponentMove({ verdict, facts: [SAMPLES[6]], reply: { san: 'a6', facts: [{ kind: 'attacks', piece: b }] }, seed });
       out.lines.forEach(checkText);

@@ -18,13 +18,11 @@ export const GRADE_INFO: Record<Grade, Badge> = {
   missedWin: { label: 'Missed win', color: '#8250df', ink: LIGHT_INK },
 };
 
-/** Grades where the move was already the best (or as good), so there is no "better move". */
-export const NO_BETTER_MOVE: Grade[] = ['brilliant', 'great', 'best'];
-
 export const VERDICT_INFO: Record<OpponentVerdict, Badge> = {
   strong: { label: 'Strong move by your opponent', color: '#cf222e', ink: LIGHT_INK },
   solid: { label: 'Solid move, little change', color: '#656d76', ink: LIGHT_INK },
   slip: { label: 'Small slip by your opponent', color: '#d4a72c', ink: DARK_INK },
   mistake: { label: "Opponent's mistake: a chance for you", color: '#2da44e', ink: DARK_INK },
+  draw: { label: 'Draw', color: '#656d76', ink: LIGHT_INK },
   checkmate: { label: 'Checkmate', color: '#cf222e', ink: LIGHT_INK },
 };

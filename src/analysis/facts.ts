@@ -13,7 +13,7 @@ export type Fact =
   | { kind: 'threatensMate'; backRank: boolean }
   | { kind: 'check' }
   | { kind: 'captures'; piece: PieceRef }
-  // `takeable`: the forking piece, when the player can just take it.
+  // `takeable`: the forking piece, when taking it is the player's best reply.
   | { kind: 'fork'; targets: [PieceRef, PieceRef]; takeable?: PieceRef }
   | { kind: 'pin'; front: PieceRef; back: PieceRef }
   | { kind: 'skewer'; front: PieceRef; back: PieceRef }
@@ -27,6 +27,8 @@ export type Fact =
   // `defended`: guarded, but something cheaper attacks it.
   | { kind: 'nowHanging'; piece: PieceRef; defended: boolean }
   | { kind: 'leftHanging'; piece: PieceRef }
+  // No other reason found: what the opponent's best answer does (facts from the opponent's side).
+  | { kind: 'allowsReply'; replySan: string; does: Fact[] }
   // The move ended the game level.
   | { kind: 'draw'; how: 'repetition' | 'stalemate' }
   // What a suggested move does (ideaFacts); also the player's own checkmate.

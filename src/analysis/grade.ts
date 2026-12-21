@@ -27,6 +27,7 @@ export function gradeMove(input: {
 
   if (loss <= 2 && bestWin < 90 && playedWin >= 50 && isSacrifice(fenAfter, ply)) return 'brilliant';
   if (playedUci === before.lines[0].move) return secondGap >= 10 ? 'great' : 'best';
+  if (after.terminal === 'checkmate') return 'best'; // nothing beats mate
   if (bestWin >= 75 && playedWin < 60) return 'missedWin';
   if (loss <= 2) return 'excellent';
   if (loss <= 5) return 'good';

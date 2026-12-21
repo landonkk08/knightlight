@@ -41,10 +41,10 @@ export function canCapture(chess: Chess, square: Square): boolean {
 export type LineHit = { pinner: Square; front: PieceRef; back: PieceRef; kind: 'pin' | 'skewer' };
 
 /**
- * Pins and skewers by `mover`'s sliding pieces on `from` squares: along a line, the first piece
- * hit and the next one behind it both belong to the other side.
+ * Two pieces of the other side lined up in front of `mover`'s sliding pieces on `from` squares.
+ * Only the geometry: findPins decides whether it is a real pin or skewer.
  */
-export function findPins(chess: Chess, from: Square[], mover: Color): LineHit[] {
+export function lineHits(chess: Chess, from: Square[], mover: Color): LineHit[] {
   const owner = other(mover);
   const out: LineHit[] = [];
   for (const sq of from) {
@@ -71,6 +71,23 @@ export function findPins(chess: Chess, from: Square[], mover: Color): LineHit[] 
     }
   }
   return out;
+}
+
+/**
+ * Pins and skewers that really cost the other side something. `chess` must have the side
+ * being pinned to move.
+ */
+export function findPins(chess: Chess, from: Square[], mover: Color): LineHit[] {
+  const owner = other(mover);
+  return lineHits(chess, from, mover).filter(({ pinner, front, back, kind }) => {
+    const slider = value(chess.get(pinner)!.type);
+    if (isInDanger(chess, pinner, mover) && canCapture(chess, pinner)) return false;
+    const guarded = (p: PieceRef, except?: Square) => chess.attackers(p.square, owner).some((sq) => sq !== except);
+    // A guarded queen facing a queen is a trade.
+    if (kind === 'skewer' && front.type === 'q' && slider >= value('q') && guarded(front)) return false;
+    // Once the front piece leaves, taking the back one has to win something. (A king may still guard it.)
+    return back.type === 'k' || value(back.type) > slider || !guarded(back, front.type === 'k' ? undefined : front.square);
+  });
 }
 
 /**
@@ -101,10 +118,10 @@ export function discoveredAttack(ply: Ply): { attacker: PieceRef; target: PieceR
 /**
  * `owner`'s pieces (knight or better, not the king) that are in danger and have no safe square:
  * every move lands somewhere it is still in danger, and no capture wins back as much.
- * `chess` must have `owner` to move.
+ * `chess` must have `owner` to move. In check nothing counts: few moves are legal, but only for now.
  */
 export function findTrapped(chess: Chess, owner: Color): PieceRef[] {
-  if (chess.turn() !== owner) return [];
+  if (chess.turn() !== owner || chess.inCheck()) return [];
   return piecesOf(chess, owner).filter((p) => {
     if (p.type === 'k' || p.type === 'p' || !isInDanger(chess, p.square, owner)) return false;
     return chess.moves({ square: p.square, verbose: true }).every((m: Move) => {
@@ -140,8 +157,9 @@ export function mateInOne(fen: string, side: Color): Move | null {
   return null;
 }
 
-/** A rook or queen mating on the defending side's back rank. */
+/** A rook or queen mating a king along its own back rank. */
 export function isBackRankMate(m: Move): boolean {
   const backRank = m.color === 'w' ? '8' : '1';
-  return (m.piece === 'r' || m.piece === 'q') && m.to[1] === backRank;
+  const king = piecesOf(new Chess(m.after), other(m.color)).find((p) => p.type === 'k');
+  return (m.piece === 'r' || m.piece === 'q') && m.to[1] === backRank && king?.square[1] === backRank;
 }

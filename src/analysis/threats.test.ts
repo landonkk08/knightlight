@@ -54,10 +54,10 @@ test('a defended piece attacked only by something more valuable is not reported'
   expect(opponentFacts(plyFrom('4k3/4p3/5n2/8/8/8/8/4K2R w - - 0 1', 'Rh6'))).toEqual([]);
 });
 
-test('their piece left where it can be taken', () => {
-  expect(opponentFacts(plyFrom('4k3/8/3p4/8/8/5N2/8/4K3 w - - 0 1', 'Ne5'))).toEqual([
-    { kind: 'hanging', piece: { type: 'n', square: 'e5' } },
-  ]);
+test('their piece can be taken only when taking it is the engine’s best reply', () => {
+  const ply = plyFrom('4k3/8/3p4/8/8/5N2/8/4K3 w - - 0 1', 'Ne5');
+  expect(opponentFacts(ply, null, 'd6e5')).toEqual([{ kind: 'hanging', piece: { type: 'n', square: 'e5' } }]);
+  expect(opponentFacts(ply, null, 'e8e7')).toEqual([]);
 });
 
 test('a bishop pins a knight to the king', () => {
@@ -118,11 +118,15 @@ describe('a fork by a piece you can take', () => {
   const FORK = 'r3k3/3q4/8/3N4/8/8/8/4K3 w - - 0 1'; // Nc7+ forks king and rook, but the queen takes it
 
   test('says which piece can be taken, once', () => {
-    const facts = opponentFacts(plyFrom(FORK, 'Nc7+'));
+    const facts = opponentFacts(plyFrom(FORK, 'Nc7+'), null, 'd7c7');
     expect(facts).toEqual([
       { kind: 'check' },
       { kind: 'fork', targets: [{ type: 'k', square: 'e8' }, { type: 'r', square: 'a8' }], takeable: { type: 'n', square: 'c7' } },
     ]);
+  });
+
+  test('says nothing about the fork when it looks free but the engine would not take it', () => {
+    expect(opponentFacts(plyFrom(FORK, 'Nc7+'), null, 'e8f7').map((f) => f.kind)).not.toContain('fork');
   });
 
   test('a loose forking piece nothing can legally take is a real fork', () => {

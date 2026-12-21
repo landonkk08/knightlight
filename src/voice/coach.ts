@@ -2,16 +2,21 @@ import type { Fact } from '../analysis/facts';
 import type { Grade } from '../analysis/types';
 import type { OpponentVerdict } from '../analysis/analyzeGame';
 import {
+  ALLOWS_REPLY,
   BETTER_MATE,
   BETTER_PLAIN,
   BETTER_WITH_IDEA,
   GRADE_OPENERS,
   IDEA_CLAUSES,
+  MATE_COMING_OPENERS,
+  MATE_THREAT_OPENERS,
   MY_MOVE_SENTENCES,
   NO_REASON,
+  REPLY_DEFENSE,
   REPLY_MATE,
   REPLY_PLAIN,
   REPLY_WITH_IDEA,
+  THEIR_IDEA_CLAUSES,
   THEIR_MOVE_SENTENCES,
   TIPS,
   VERDICT_OPENERS,
@@ -42,8 +47,8 @@ function sentences(table: Table, facts: Fact[], seed: string): string[] {
 }
 
 /** "takes their pawn on f7 and gives check" */
-function ideaPhrase(facts: Fact[], seed: string): string | null {
-  const parts = facts.map((f, i) => say(IDEA_CLAUSES as Table, f, `${seed}:idea${i}`)).filter((s): s is string => s !== null);
+function ideaPhrase(facts: Fact[], seed: string, clauses = IDEA_CLAUSES): string | null {
+  const parts = facts.map((f, i) => say(clauses as Table, f, `${seed}:idea${i}`)).filter((s): s is string => s !== null);
   return parts.length ? parts.slice(0, 2).join(' and ') : null;
 }
 
@@ -95,7 +100,11 @@ export function coachMyMove(input: {
   const { grade, facts, better, seed } = input;
   const opener = pick(GRADE_OPENERS[grade], `${seed}:open`);
   let body = sentences(MY_MOVE_SENTENCES as Table, facts, seed);
-  if (body.length === 0 && NEEDS_TIP.includes(grade) && grade !== 'missedWin') body = [pick(NO_REASON, `${seed}:none`)];
+  const allows = facts.find((f) => f.kind === 'allowsReply');
+  const does = allows && ideaPhrase(allows.does, `${seed}:allows`, THEIR_IDEA_CLAUSES);
+  if (allows && does) body.push(fill(pick(ALLOWS_REPLY, `${seed}:allows`), allows.replySan, does));
+  // A better move with a reason of its own explains the mistake by itself.
+  if (body.length === 0 && !better?.facts.length && NEEDS_TIP.includes(grade) && grade !== 'missedWin') body = [pick(NO_REASON, `${seed}:none`)];
   const closing = better && NEEDS_TIP.includes(grade) ? suggestion(better, `${seed}:better`, BETTER_WITH_IDEA, BETTER_PLAIN, BETTER_MATE) : null;
   const tip = NEEDS_TIP.includes(grade) ? pick(TIPS[tipFor(facts, better?.facts ?? [])], `${seed}:tip`) : null;
   return { lines: assemble(opener, body, closing), tip };
@@ -109,8 +118,16 @@ export function coachOpponentMove(input: {
   seed: string;
 }): { lines: string[]; tip: null } {
   const { verdict, facts, reply, seed } = input;
-  const opener = pick(VERDICT_OPENERS[verdict], `${seed}:open`);
+  const mateComing = facts.some((f) => f.kind === 'forcedMate');
+  const mateThreat = facts.some((f) => f.kind === 'threatensMate');
+  const openers = verdict !== 'solid' ? VERDICT_OPENERS[verdict] : mateComing ? MATE_COMING_OPENERS : mateThreat ? MATE_THREAT_OPENERS : VERDICT_OPENERS.solid;
+  const opener = pick(openers, `${seed}:open`);
   const body = sentences(THEIR_MOVE_SENTENCES as Table, facts, seed);
-  const closing = reply ? suggestion(reply, `${seed}:reply`, REPLY_WITH_IDEA, REPLY_PLAIN, REPLY_MATE) : null;
+  // Against a forced mate the reply only delays it, so what else it does isn't worth praising.
+  const closing = !reply
+    ? null
+    : mateComing
+      ? fill(pick(REPLY_DEFENSE, `${seed}:reply`), reply.san)
+      : suggestion(reply, `${seed}:reply`, REPLY_WITH_IDEA, REPLY_PLAIN, REPLY_MATE);
   return { lines: assemble(opener, body, closing), tip: null };
 }

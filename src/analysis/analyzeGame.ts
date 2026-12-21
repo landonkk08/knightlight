@@ -37,9 +37,9 @@ export type MoveReview = {
   draw: 'repetition' | 'stalemate' | null;
 };
 
-export type OpponentVerdict = 'strong' | 'solid' | 'slip' | 'mistake' | 'checkmate';
+export type OpponentVerdict = 'strong' | 'solid' | 'slip' | 'mistake' | 'checkmate' | 'draw';
 
-/** The verdict for a move with this grade. (Checkmate gets its own verdict in analyzeGame.) */
+/** The verdict for a move with this grade. (Checkmate and draws get their own verdicts in analyzeGame.) */
 export function verdictFor(g: Grade): OpponentVerdict {
   switch (g) {
     case 'brilliant':
@@ -134,6 +134,7 @@ export async function analyzeGame(
   const reviews: MoveReview[] = game.plies.map((ply, i) => {
     const before = evals[i];
     const after = evals[i + 1];
+    const draw = after.terminal === 'repetition' || after.terminal === 'stalemate' ? after.terminal : null;
     const bestMoveUci = before.lines[0]?.move ?? null;
     const grade = gradeMove({ before, after, playedUci: ply.uci, fenAfter: ply.fenAfter, ply });
     const mine = ply.color === myColor;
@@ -150,7 +151,7 @@ export async function analyzeGame(
       winBefore,
       winAfter: moverWinAfter(after),
       whiteWinAfter: whiteWin(ply.fenAfter, after),
-      opponentVerdict: mine ? null : after.terminal === 'checkmate' ? 'checkmate' : verdictFor(grade),
+      opponentVerdict: mine ? null : after.terminal === 'checkmate' ? 'checkmate' : draw ? 'draw' : verdictFor(grade),
       bestReplyUci,
       bestReplySan: bestReplyUci ? toSan(ply.fenAfter, bestReplyUci) : null,
       bestLineUci: bestLine.uci,
@@ -159,7 +160,7 @@ export async function analyzeGame(
       bestReplyLineUci: replyLine.uci,
       bestReplyLineSan: replyLine.san,
       forcedMate: forcedMateOf(ply.fenAfter, after),
-      draw: after.terminal === 'repetition' || after.terminal === 'stalemate' ? after.terminal : null,
+      draw,
     };
   });
 

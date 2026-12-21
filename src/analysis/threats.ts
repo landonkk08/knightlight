@@ -3,7 +3,7 @@ import type { Ply } from '../game/parseGame';
 import type { Fact, PieceRef } from './facts';
 import type { MoveReview } from './analyzeGame';
 import { isInDanger, isSacrifice } from './sacrifice';
-import { byValueDesc, canCapture, capturedSquare, discoveredAttack, findPins, findTrapped, isBackRankMate, mateInOne, other, piecesOf, value } from './patterns';
+import { byValueDesc, canCapture, capturedSquare, discoveredAttack, findPins, findTrapped, isBackRankMate, lineHits, mateInOne, other, piecesOf, value, type LineHit } from './patterns';
 
 /** At most this many facts about one move. */
 export const MAX_FACTS = 3;
@@ -46,19 +46,24 @@ export function opponentFacts(ply: Ply, forcedMate?: MoveReview['forcedMate'], b
 
   const movedTo = ply.to as Square;
   const moved: PieceRef = { type: after.get(movedTo)!.type, square: movedTo };
-  const canTakeMoved = canCapture(after, movedTo);
+  // Only the engine knows whether taking is any good, so "you can take it" needs its best reply to agree.
+  const shouldTake = canCapture(after, movedTo) && bestReplyUci?.slice(2, 4) === movedTo;
+  // Looks free, but the engine prefers something else: claim neither a fork nor a gift.
+  const unclear = !shouldTake && canCapture(after, movedTo) && isInDanger(after, movedTo, mover);
   const forked = forkTargets(after, movedTo, owner);
-  if (forked.length >= 2) {
-    const takeable = canTakeMoved && (bestReplyUci?.slice(2, 4) === movedTo || isInDanger(after, movedTo, mover));
-    out.push({ kind: 'fork', targets: [forked[0], forked[1]], ...(takeable ? { takeable: moved } : {}) });
-    if (takeable) name(moved);
+  if (forked.length >= 2 && !unclear) {
+    out.push({ kind: 'fork', targets: [forked[0], forked[1]], ...(shouldTake ? { takeable: moved } : {}) });
+    if (shouldTake) name(moved);
     name(forked[0], forked[1]);
   }
 
   const discovered = discoveredAttack(ply);
   const pinners = [movedTo, ...(discovered ? [discovered.attacker.square] : [])];
+  const oldLines = lineHits(before, piecesOf(before, mover).map((p) => p.square), mover);
+  const wasLinedUp = (hit: LineHit) =>
+    oldLines.some((o) => o.front.square === hit.front.square && o.front.type === hit.front.type && o.back.square === hit.back.square && o.back.type === hit.back.type);
   for (const hit of findPins(after, pinners, mover)) {
-    if (named.has(hit.front.square)) continue;
+    if (named.has(hit.front.square) || bestReplyUci?.slice(2, 4) === hit.pinner || wasLinedUp(hit)) continue;
     out.push({ kind: hit.kind, front: hit.front, back: hit.back });
     name(hit.front, hit.back);
   }
@@ -86,7 +91,7 @@ export function opponentFacts(ply: Ply, forcedMate?: MoveReview['forcedMate'], b
     .sort(byValueDesc);
   if (newlyInDanger.length > 0) out.push({ kind: 'underAttack', piece: newlyInDanger[0] });
 
-  if (canTakeMoved && !named.has(movedTo) && isSacrifice(ply.fenAfter, ply)) out.push({ kind: 'hanging', piece: moved });
+  if (shouldTake && !named.has(movedTo) && isSacrifice(ply.fenAfter, ply)) out.push({ kind: 'hanging', piece: moved });
 
   return out.slice(0, MAX_FACTS);
 }

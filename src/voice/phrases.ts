@@ -24,11 +24,11 @@ export const GRADE_OPENERS: Record<Grade, string[]> = {
   missedWin: ['So close! You had a win here.', 'You had them here!', 'A winning chance slipped away.'],
 };
 
-/** When a weaker move has no specific tactical reason the rules can name. */
+/** When the rules found no reason. That doesn't mean there is none, so never say so. */
 export const NO_REASON: string[] = [
-  "Nothing drops right away, but your position slipped a bit.",
-  'No piece is lost yet, but it gives your opponent an easier game.',
-  "It's not a tactic, just a less useful move than the engine's choice.",
+  "The reason isn't obvious here, so step through the engine line below.",
+  'The engine line below shows a stronger plan.',
+  'This gives away some of your winning chances; the engine line below shows a better way.',
 ];
 
 /** Openers for the opponent's move, by verdict. */
@@ -37,8 +37,14 @@ export const VERDICT_OPENERS: Record<OpponentVerdict, string[]> = {
   solid: ['A sensible move from them.', 'A solid move by your opponent.', 'Nothing special from them, but nothing wrong either.'],
   slip: ['They slipped a little here.', 'Your opponent was a bit careless.', 'A small inaccuracy from them.'],
   checkmate: ["That's checkmate, so the game ends here.", 'Checkmate. This one got away.', 'They found checkmate.'],
+  draw: ['The game ends here.', 'And that settles it.', "That's where it ends."],
   mistake: ["That's a mistake by your opponent. Pounce!", 'They just gave you a chance!', 'Your opponent went wrong here.'],
 };
+
+/** Instead of a "solid move" opener when they have a forced mate: that is no time to sound relaxed. */
+export const MATE_COMING_OPENERS = ['Be careful here.', 'This one is serious.', 'Your king is in trouble.'];
+/** The same, when mate is only threatened and can still be stopped. */
+export const MATE_THREAT_OPENERS = ['Watch out.', 'Stay alert here.', 'This move has a point.'];
 
 const DRAW: NonNullable<Table['draw']> = (f) =>
   f.how === 'repetition'
@@ -126,9 +132,9 @@ export const MY_MOVE_SENTENCES: Table = {
           `This walks into a mate in ${f.inMoves}, with ${f.replySan} first.`,
         ],
   losesPiece: (f) => [
-    `That lets them grab your ${piece(f.piece.type)} with ${f.replySan}.`,
-    `Now ${f.replySan} picks up your ${piece(f.piece.type)}.`,
-    `Careful: ${f.replySan} wins your ${piece(f.piece.type)}.`,
+    `That lets them take your ${piece(f.piece.type)} with ${f.replySan}.`,
+    `Now ${f.replySan} takes your ${piece(f.piece.type)}.`,
+    `Careful: ${f.replySan} takes your ${piece(f.piece.type)}.`,
   ],
   nowHanging: (f) =>
     f.defended
@@ -149,18 +155,26 @@ export const MY_MOVE_SENTENCES: Table = {
   ],
 };
 
-/** What a suggested move does, as a phrase that follows "it". */
-export const IDEA_CLAUSES: Table = {
+/** How to introduce the opponent's best answer to your move. `{san}` and `{it}` are filled in. */
+export const ALLOWS_REPLY = ['Now they can play {san}: it {it}.', 'Look out for {san}: it {it}.', 'Their best answer is {san}: it {it}.'];
+
+/** What a move does, as a phrase that follows "it". `their` is the side it's played against, `your` the mover's. */
+const clauses = (their: string, your: string): Table => ({
   mate: () => ['is checkmate', 'ends the game on the spot'],
-  captures: (f) => [`takes their ${at(f.piece)}`, `captures their ${at(f.piece)}`],
-  check: () => ['gives check', 'checks their king'],
-  fork: (f) => [`forks their ${at(f.targets[0])} and ${at(f.targets[1])}`, `attacks their ${at(f.targets[0])} and ${at(f.targets[1])} at once`],
-  pin: (f) => [`pins their ${at(f.front)} to their ${at(f.back)}`, `pins their ${at(f.front)} against their ${at(f.back)}`],
-  skewer: (f) => [`skewers their ${at(f.front)} and ${at(f.back)}`, `lines up a skewer on their ${at(f.front)} and ${at(f.back)}`],
-  attacks: (f) => [`attacks their ${at(f.piece)}`, `goes after their ${at(f.piece)}`],
-  defends: (f) => [`guards your ${at(f.piece)}`, `protects your ${at(f.piece)}`],
+  captures: (f) => [`takes ${their} ${at(f.piece)}`, `captures ${their} ${at(f.piece)}`],
+  check: () => ['gives check', `checks ${their} king`],
+  fork: (f) => [`forks ${their} ${at(f.targets[0])} and ${at(f.targets[1])}`, `attacks ${their} ${at(f.targets[0])} and ${at(f.targets[1])} at once`],
+  pin: (f) => [`pins ${their} ${at(f.front)} to ${their} ${at(f.back)}`, `pins ${their} ${at(f.front)} against ${their} ${at(f.back)}`],
+  skewer: (f) => [`skewers ${their} ${at(f.front)} and ${at(f.back)}`, `lines up a skewer on ${their} ${at(f.front)} and ${at(f.back)}`],
+  attacks: (f) => [`attacks ${their} ${at(f.piece)}`, `goes after ${their} ${at(f.piece)}`],
+  defends: (f) => [`guards ${your} ${at(f.piece)}`, `protects ${your} ${at(f.piece)}`],
   threatensMate: (f) => (f.backRank ? ['threatens a back-rank mate', 'sets up mate on the back rank'] : ['threatens checkmate', 'sets up a mating threat']),
-};
+});
+
+/** What a move of yours does. */
+export const IDEA_CLAUSES = clauses('their', 'your');
+/** What a move of theirs does. */
+export const THEIR_IDEA_CLAUSES = clauses('your', 'their');
 
 /** How to say the better move (player's move). `{san}` and `{it}` are filled in. */
 export const BETTER_WITH_IDEA = ['{san} was stronger: it {it}.', 'Try {san} instead; it {it}.', '{san} was the move: it {it}.'];
@@ -170,6 +184,8 @@ export const BETTER_MATE = ['You had checkmate with {san}!', "There was checkmat
 /** How to say the player's best reply (opponent's move). */
 export const REPLY_WITH_IDEA = ['Your best answer is {san}: it {it}.', 'Reply with {san}; it {it}.', 'Look for {san}: it {it}.'];
 export const REPLY_PLAIN = ['Your best answer is {san}.', 'The engine would reply {san}.', 'A good reply here is {san}.'];
+/** When they have a forced mate, no reply is good: this one holds out best. */
+export const REPLY_DEFENSE = ['Your toughest defense is {san}.', '{san} holds out the longest.', 'Make them work for it with {san}.'];
 export const REPLY_MATE = ['You can checkmate with {san}!', '{san} is checkmate, go for it!', 'Finish it: {san} is mate!'];
 
 /** One short habit tip, chosen by what went wrong. */

@@ -4,7 +4,7 @@ import type { Fact, PieceRef } from './facts';
 import type { MoveReview } from './analyzeGame';
 import type { Grade } from './types';
 import { isInDanger, isSacrifice } from './sacrifice';
-import { byValueDesc, capturedSquare, findPins, isBackRankMate, mateInOne, other, piecesOf, value } from './patterns';
+import { byValueDesc, canCapture, capturedSquare, findPins, isBackRankMate, mateInOne, other, piecesOf, value } from './patterns';
 import { MAX_FACTS, forkTargets } from './threats';
 import { playUci } from './line';
 
@@ -29,10 +29,11 @@ export function myMoveFacts(ply: Ply, opponentReplyUci: string | null, forcedMat
     out.push({ kind: 'allowsMate', inMoves: forcedMate.inMoves, replySan: reply.san });
   }
 
+  let evenTrade = false;
   if (reply?.captured) {
     const sq = capturedSquare(after, reply);
     // Taking back the piece that just captured something at least as valuable is a trade, not a loss.
-    const evenTrade = sq === ply.to && !!ply.captured && value(ply.captured) >= value(reply.captured);
+    evenTrade = sq === ply.to && !!ply.captured && value(ply.captured) >= value(reply.captured);
     if (!evenTrade && isInDanger(after, sq, me)) {
       out.push({ kind: 'losesPiece', piece: { type: reply.captured, square: sq }, replySan: reply.san });
       named.add(sq);
@@ -45,15 +46,21 @@ export function myMoveFacts(ply: Ply, opponentReplyUci: string | null, forcedMat
   };
   const nowInDanger = piecesOf(after, me)
     .filter((p) => p.square !== ply.to && p.type !== 'k' && value(p.type) >= 3 && !named.has(p.square))
-    .filter((p) => isInDanger(after, p.square, me) && wasSafe(p))
+    .filter((p) => isInDanger(after, p.square, me) && canCapture(after, p.square) && wasSafe(p))
     .sort(byValueDesc);
   if (nowInDanger.length > 0) {
     out.push({ kind: 'nowHanging', piece: nowInDanger[0], defended: after.attackers(nowInDanger[0].square, me).length > 0 });
     named.add(nowInDanger[0].square);
   }
 
-  if (!named.has(ply.to) && isSacrifice(ply.fenAfter, ply)) {
+  if (!named.has(ply.to) && canCapture(after, ply.to as Square) && isSacrifice(ply.fenAfter, ply)) {
     out.push({ kind: 'leftHanging', piece: { type: ply.piece as PieceRef['type'], square: ply.to as Square } });
+  }
+
+  // Nothing of ours is simply lost, but the engine's answer may still show the problem.
+  if (out.length === 0 && reply && opponentReplyUci && !evenTrade) {
+    const does = ideaFacts(ply.fenAfter, opponentReplyUci).facts.filter((f) => f.kind !== 'defends');
+    if (does.length > 0) out.push({ kind: 'allowsReply', replySan: reply.san, does });
   }
 
   return out.slice(0, MAX_FACTS);
@@ -78,9 +85,10 @@ export function ideaFacts(fenBefore: string, uci: string): { san: string; facts:
   if (move.captured) {
     facts.push({ kind: 'captures', piece: { type: move.captured, square: capturedSquare(before, move) } });
   }
-  if (after.inCheck()) facts.push({ kind: 'check' });
-
   const forked = forkTargets(after, move.to, them);
+  // A fork that names the king already says it's check.
+  if (after.inCheck() && !(forked.length >= 2 && forked[0].type === 'k')) facts.push({ kind: 'check' });
+
   if (forked.length >= 2) {
     facts.push({ kind: 'fork', targets: [forked[0], forked[1]] });
     forked.forEach((p) => named.add(p.square));
