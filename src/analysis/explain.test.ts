@@ -23,7 +23,7 @@ describe('myMoveFacts: what your own move allowed', () => {
 
   test('moving the only defender away leaves a bishop hanging', () => {
     const ply = plyFrom('2r1k3/8/8/8/2B5/8/3N4/4K3 w - - 0 1', 'Nf3');
-    expect(myMoveFacts(ply, null, null, 'mistake')).toEqual([{ kind: 'nowHanging', piece: { type: 'b', square: 'c4' } }]);
+    expect(myMoveFacts(ply, null, null, 'mistake')).toEqual([{ kind: 'nowHanging', piece: { type: 'b', square: 'c4' }, defended: false }]);
   });
 
   test('a piece moved to where it can be taken, with no reply known', () => {
@@ -33,9 +33,9 @@ describe('myMoveFacts: what your own move allowed', () => {
     expect(myMoveFacts(ply, null, null, 'brilliant')).toEqual([]);
   });
 
-  test('giving checkmate says nothing about what it allows', () => {
+  test('giving checkmate says so, and nothing about what it allows', () => {
     const ply = plyFrom('rnbqkbnr/pppp1ppp/8/4p3/6P1/5P2/PPPPP2P/RNBQKBNR b KQkq - 0 2', 'Qh4#');
-    expect(myMoveFacts(ply, null, null, 'best')).toEqual([]);
+    expect(myMoveFacts(ply, null, null, 'best')).toEqual([{ kind: 'mate' }]);
   });
 
   test('a quiet good move has nothing to warn about', () => {
@@ -96,4 +96,19 @@ test('an even trade is not a lost piece', () => {
   // Taking a pawn with the bishop and losing the bishop for it is still a loss.
   const greedy = plyFrom('4k3/8/8/7p/6p1/8/8/3BK3 w - - 0 1', 'Bxg4');
   expect(myMoveFacts(greedy, 'h5g4', null, 'mistake')).toEqual([{ kind: 'losesPiece', piece: { type: 'b', square: 'g4' }, replySan: 'hxg4' }]);
+});
+
+test('good moves get no warnings, even when a piece falls or mate was already coming', () => {
+  const drop = plyFrom('4k3/8/4p3/8/3N4/8/8/4K3 w - - 0 1', 'Nf5');
+  const mated = plyFrom('6k1/8/5KQ1/8/8/8/8/8 b - - 0 1', 'Kh8');
+  for (const grade of ['brilliant', 'great', 'best', 'excellent', 'good'] as const) {
+    expect(myMoveFacts(drop, 'e6f5', null, grade)).toEqual([]);
+    expect(myMoveFacts(mated, 'g6g7', { winner: 'w', inMoves: 1 }, grade)).toEqual([]);
+  }
+});
+
+test('a guarded queen attacked by a rook is marked as still defended', () => {
+  // The bishop leaves the e-file; the queen on e1 is guarded by the king and a rook.
+  const ply = plyFrom('4r1k1/8/8/8/8/4B3/8/3RQK2 w - - 0 1', 'Bd4');
+  expect(myMoveFacts(ply, null, null, 'blunder')).toEqual([{ kind: 'nowHanging', piece: { type: 'q', square: 'e1' }, defended: true }]);
 });

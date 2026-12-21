@@ -26,11 +26,15 @@ const SAMPLES: Fact[] = [
   { kind: 'allowsMate', inMoves: 1, replySan: 'Qh4#' },
   { kind: 'allowsMate', inMoves: 3, replySan: 'Qxf7+' },
   { kind: 'losesPiece', piece: n, replySan: 'exf5' },
-  { kind: 'nowHanging', piece: b },
+  { kind: 'nowHanging', piece: b, defended: false },
   { kind: 'leftHanging', piece: n },
   { kind: 'mate' },
   { kind: 'attacks', piece: q },
   { kind: 'defends', piece: b },
+  { kind: 'fork', targets: [k, r], takeable: { type: 'n', square: 'c7' } },
+  { kind: 'nowHanging', piece: b, defended: true },
+  { kind: 'draw', how: 'repetition' },
+  { kind: 'draw', how: 'stalemate' },
 ];
 
 /** The words a fact must show: piece names, squares, SAN and numbers it carries. */
@@ -77,6 +81,7 @@ test('every phrasing of every fact reads as a clean sentence and names what the 
 
 test('every idea clause fits after "it" and names what it carries', () => {
   for (const f of SAMPLES) {
+    if ('takeable' in f) continue; // only said about the opponent's forks
     const clauses = IDEA_CLAUSES[f.kind]?.(f as never);
     if (!clauses) continue;
     expect(clauses.length).toBeGreaterThanOrEqual(2);
@@ -104,7 +109,7 @@ test('pick is the same for the same seed and varies across seeds', () => {
 });
 
 test('a lost knight gets varied wording across moves, and stays the same on revisit', () => {
-  const input = (seed: string) => ({ grade: 'mistake' as const, san: 'Nf5', facts: [SAMPLES[14]], better: null, seed });
+  const input = (seed: string) => ({ grade: 'mistake' as const, facts: [SAMPLES[14]], better: null, seed });
   const lines = Array.from({ length: 10 }, (_, i) => coachMyMove(input(String(i))).lines.join(' '));
   expect(new Set(lines).size).toBeGreaterThanOrEqual(2);
   expect(coachMyMove(input('7'))).toEqual(coachMyMove(input('7')));
@@ -112,19 +117,19 @@ test('a lost knight gets varied wording across moves, and stays the same on revi
 });
 
 test('a mistake that hangs a piece gets a tip about undefended pieces', () => {
-  const out = coachMyMove({ grade: 'mistake', san: 'Nf5', facts: [{ kind: 'losesPiece', piece: n, replySan: 'exf5' }], better: { san: 'Nf3', facts: [] }, seed: 'x' });
+  const out = coachMyMove({ grade: 'mistake', facts: [{ kind: 'losesPiece', piece: n, replySan: 'exf5' }], better: { san: 'Nf3', facts: [] }, seed: 'x' });
   expect(out.tip).toMatch(/undefended|unprotected|defend|guard|hanging|safe/i);
   expect(out.lines.join(' ')).toContain('Nf3');
 });
 
 test('allowing mate gets a tip about checks', () => {
-  const out = coachMyMove({ grade: 'blunder', san: 'g4', facts: [{ kind: 'allowsMate', inMoves: 1, replySan: 'Qh4#' }], better: null, seed: 's' });
+  const out = coachMyMove({ grade: 'blunder', facts: [{ kind: 'allowsMate', inMoves: 1, replySan: 'Qh4#' }], better: null, seed: 's' });
   expect(out.tip).toMatch(/check/i);
 });
 
 test('good moves get no tip and no better move', () => {
   for (const grade of ['brilliant', 'great', 'best', 'excellent', 'good'] as const) {
-    const out = coachMyMove({ grade, san: 'e4', facts: [], better: null, seed: 'g' });
+    const out = coachMyMove({ grade, facts: [], better: null, seed: 'g' });
     expect(out.tip).toBeNull();
     expect(out.lines.length).toBeGreaterThanOrEqual(1);
     out.lines.forEach(checkText);
@@ -134,13 +139,13 @@ test('good moves get no tip and no better move', () => {
 test('every grade and verdict reads cleanly, with and without facts', () => {
   for (const grade of ALL_GRADES)
     for (const seed of ['1', '2', '3']) {
-      const out = coachMyMove({ grade, san: 'Nf5', facts: [], better: { san: 'Nf3', facts: [{ kind: 'attacks', piece: q }] }, seed });
+      const out = coachMyMove({ grade, facts: [], better: { san: 'Nf3', facts: [{ kind: 'attacks', piece: q }] }, seed });
       out.lines.forEach(checkText);
       if (out.tip) checkText(out.tip);
     }
-  for (const verdict of ['strong', 'solid', 'slip', 'mistake'] as const)
+  for (const verdict of ['strong', 'solid', 'slip', 'mistake', 'checkmate'] as const)
     for (const seed of ['1', '2', '3']) {
-      const out = coachOpponentMove({ verdict, san: 'Bb5', facts: [SAMPLES[6]], reply: { san: 'a6', facts: [{ kind: 'attacks', piece: b }] }, seed });
+      const out = coachOpponentMove({ verdict, facts: [SAMPLES[6]], reply: { san: 'a6', facts: [{ kind: 'attacks', piece: b }] }, seed });
       out.lines.forEach(checkText);
       expect(out.lines.join(' ')).toContain('a6');
       expect(out.tip).toBeNull();
@@ -148,7 +153,7 @@ test('every grade and verdict reads cleanly, with and without facts', () => {
 });
 
 test('the better move with an idea says what it does', () => {
-  const out = coachMyMove({ grade: 'mistake', san: 'Nf5', facts: [], better: { san: 'Bxf7+', facts: [{ kind: 'captures', piece: { type: 'p', square: 'f7' } }, { kind: 'check' }] }, seed: 'q' });
+  const out = coachMyMove({ grade: 'mistake', facts: [], better: { san: 'Bxf7+', facts: [{ kind: 'captures', piece: { type: 'p', square: 'f7' } }, { kind: 'check' }] }, seed: 'q' });
   const text = out.lines.join(' ');
   expect(text).toContain('Bxf7+');
   expect(text).toMatch(/pawn on f7/);
@@ -156,25 +161,45 @@ test('the better move with an idea says what it does', () => {
 });
 
 test('a missed checkmate says so plainly', () => {
-  const out = coachMyMove({ grade: 'missedWin', san: 'Kg1', facts: [], better: { san: 'Qh7#', facts: [{ kind: 'mate' }] }, seed: 'm' });
+  const out = coachMyMove({ grade: 'missedWin', facts: [], better: { san: 'Qh7#', facts: [{ kind: 'mate' }] }, seed: 'm' });
   expect(out.lines.join(' ')).toMatch(/checkmate with Qh7#/);
 });
 
 test('never more than 3 lines, even with lots of facts', () => {
   const many: Fact[] = [SAMPLES[12], SAMPLES[14], SAMPLES[15], SAMPLES[16], SAMPLES[14], SAMPLES[15]];
-  expect(coachMyMove({ grade: 'blunder', san: 'g4', facts: many, better: { san: 'Nf3', facts: [] }, seed: 'z' }).lines.length).toBeLessThanOrEqual(3);
+  expect(coachMyMove({ grade: 'blunder', facts: many, better: { san: 'Nf3', facts: [] }, seed: 'z' }).lines.length).toBeLessThanOrEqual(3);
   const theirs: Fact[] = SAMPLES.slice(0, 6);
-  expect(coachOpponentMove({ verdict: 'strong', san: 'Nc7+', facts: theirs, reply: { san: 'Kd8', facts: [] }, seed: 'z' }).lines.length).toBeLessThanOrEqual(3);
+  expect(coachOpponentMove({ verdict: 'strong', facts: theirs, reply: { san: 'Kd8', facts: [] }, seed: 'z' }).lines.length).toBeLessThanOrEqual(3);
 });
 
 test('with a reply line there is still room for two facts', () => {
   const out = coachOpponentMove({
     verdict: 'strong',
-    san: 'Nc7+',
     facts: [{ kind: 'check' }, { kind: 'fork', targets: [k, r] }],
     reply: { san: 'Kd8', facts: [] },
     seed: 'f',
   });
   expect(out.lines).toHaveLength(3);
   expect(out.lines.join(' ')).toMatch(/rook on a8/);
+});
+
+test('a guarded piece is never called unprotected, and an unguarded one never "lost" a defender', () => {
+  const say = (defended: boolean) => MY_MOVE_SENTENCES.nowHanging!({ kind: 'nowHanging', piece: b, defended }).join(' ');
+  expect(say(true)).not.toMatch(/unprotected|no defender|lost its defender/i);
+  expect(say(false)).not.toMatch(/lost its defender/i);
+  expect(IDEA_CLAUSES.attacks!({ kind: 'attacks', piece: b }).join(' ')).not.toMatch(/loose/);
+});
+
+test('a fork you can take is never announced as a real one', () => {
+  for (const s of THEIR_MOVE_SENTENCES.fork!({ kind: 'fork', targets: [k, r], takeable: { type: 'n', square: 'c7' } })) {
+    expect(s).toMatch(/take the knight on c7/);
+    expect(s).not.toMatch(/^Fork!|^It's a fork/);
+  }
+});
+
+test('checkmate is called checkmate, whoever gives it', () => {
+  for (const seed of ['1', '2', '3', '4', '5', '6']) {
+    expect(coachOpponentMove({ verdict: 'checkmate', facts: [], reply: null, seed }).lines.join(' ')).toMatch(/checkmate/i);
+    expect(coachMyMove({ grade: 'best', facts: [{ kind: 'mate' }], better: null, seed }).lines.join(' ')).toMatch(/mate/i);
+  }
 });

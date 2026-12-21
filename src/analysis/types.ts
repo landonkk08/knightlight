@@ -11,7 +11,7 @@ export type EngineLine = {
 export type PositionEval = {
   /** Best line first, up to 2 lines. Empty for terminal positions. */
   lines: EngineLine[];
-  terminal?: 'checkmate' | 'stalemate';
+  terminal?: 'checkmate' | 'stalemate' | 'repetition';
 };
 
 export type Grade =

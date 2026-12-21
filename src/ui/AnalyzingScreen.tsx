@@ -11,9 +11,15 @@ type Props = {
   engineFactory?: () => Promise<Engine>;
 };
 
+const FAILURE = {
+  unreadable: "This game couldn't be read, so it can't be reviewed.",
+  start: "The analysis engine couldn't start. Try reloading the page.",
+  midway: 'The analysis engine stopped part-way. Go back and open the game again.',
+};
+
 export function AnalyzingScreen({ game, onDone, onCancel, engineFactory = createStockfish }: Props) {
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
-  const [failed, setFailed] = useState<null | 'start' | 'midway'>(null);
+  const [failed, setFailed] = useState<null | keyof typeof FAILURE>(null);
   // Keep the latest callbacks without restarting the analysis when they change.
   const onDoneRef = useRef(onDone);
   const factoryRef = useRef(engineFactory);
@@ -30,7 +36,13 @@ export function AnalyzingScreen({ game, onDone, onCancel, engineFactory = create
     };
 
     (async () => {
-      const parsed = parseGame(game.pgn, game.timeControl);
+      let parsed: ParsedGame;
+      try {
+        parsed = parseGame(game.pgn, game.timeControl);
+      } catch {
+        setFailed('unreadable');
+        return;
+      }
       try {
         engine = await factoryRef.current();
       } catch {
@@ -78,9 +90,7 @@ export function AnalyzingScreen({ game, onDone, onCancel, engineFactory = create
       </p>
       {failed ? (
         <p role="alert" className="error">
-          {failed === 'start'
-            ? "The analysis engine couldn't start. Try reloading the page."
-            : 'The analysis engine stopped part-way. Go back and open the game again.'}
+          {FAILURE[failed]}
         </p>
       ) : (
         <div className="stack">

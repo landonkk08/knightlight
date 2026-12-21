@@ -26,10 +26,11 @@ export function ReviewScreen({ game, analysis, startFen, onBack }: Props) {
   // An opponent's move shows your best reply straight away.
   const defaultArrow = review !== null && !mine && review.bestReplyUci !== null;
   const [arrowOverride, setArrowOverride] = useState<{ at: number; on: boolean } | null>(null);
-  const showArrow = arrowOverride && arrowOverride.at === current ? arrowOverride.on : defaultArrow;
   // Which move of the engine line is on the board; tied to the current move so stepping resets it.
   const [lineView, setLineView] = useState<{ at: number; step: number | null } | null>(null);
   const lineStep = lineView && lineView.at === current ? lineView.step : null;
+  // The arrow is never on while a line position is showing, so its button always brings it back.
+  const showArrow = lineStep === null && (arrowOverride && arrowOverride.at === current ? arrowOverride.on : defaultArrow);
 
   // Any step to another move leaves the engine line view.
   const go = useCallback(
@@ -44,19 +45,15 @@ export function ReviewScreen({ game, analysis, startFen, onBack }: Props) {
     function onKey(e: KeyboardEvent) {
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
-      if (e.key === 'ArrowRight') {
-        e.preventDefault();
-        setLineView(null);
-        setCurrent((c) => Math.min(last, c + 1));
-      } else if (e.key === 'ArrowLeft') {
-        e.preventDefault();
-        setLineView(null);
-        setCurrent((c) => Math.max(-1, c - 1));
-      }
+      // Alt+← and the like belong to the browser.
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+      e.preventDefault();
+      go(current + (e.key === 'ArrowRight' ? 1 : -1));
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [last]);
+  }, [go, current]);
 
   // What the board shows.
   let fen = startFen;

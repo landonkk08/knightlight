@@ -1,9 +1,14 @@
 import { createStockfish } from './engine';
 
-type Behaviour = 'normal' | 'crashOnGo' | 'silentOnGo';
+type Behaviour = 'normal' | 'crashOnGo' | 'silentOnGo' | 'silentAtStart';
+
+let sent: string[] = [];
+let workers: { terminated: boolean }[] = [];
 
 /** Minimal stand-in for the Stockfish worker. */
 function installFakeWorker(behaviour: Behaviour) {
+  sent = [];
+  workers = [];
   class FakeWorker {
     onmessage: ((ev: MessageEvent) => void) | null = null;
     onerror: ((ev: ErrorEvent) => void) | null = null;
@@ -11,8 +16,11 @@ function installFakeWorker(behaviour: Behaviour) {
     url: string;
     constructor(url: string) {
       this.url = url;
+      workers.push(this);
     }
     postMessage(cmd: string) {
+      sent.push(cmd);
+      if (behaviour === 'silentAtStart') return;
       const reply = (line: string) => queueMicrotask(() => this.onmessage?.({ data: line } as MessageEvent));
       if (cmd === 'uci') reply('uciok');
       else if (cmd === 'isready') reply('readyok');
@@ -65,4 +73,22 @@ test('after a crash, later analyses fail fast too', async () => {
   const engine = await createStockfish({ movetimeMs: 10 });
   await engine.analyze(START).catch(() => {});
   await expect(engine.analyze(START)).rejects.toThrow(/stopped/);
+});
+
+test('an engine that never starts gives an error and is shut down', async () => {
+  installFakeWorker('silentAtStart');
+  vi.useFakeTimers();
+  const check = expect(createStockfish()).rejects.toThrow(/couldn't start/);
+  await vi.advanceTimersByTimeAsync(20_000 + 10);
+  await check;
+  expect(workers[0].terminated).toBe(true);
+});
+
+test('with the game so far, the engine gets the moves instead of a bare position', async () => {
+  installFakeWorker('normal');
+  const engine = await createStockfish({ movetimeMs: 10 });
+  await engine.analyze('unused', { startFen: START, moves: ['g1f3', 'g8f6'] });
+  expect(sent).toContain(`position fen ${START} moves g1f3 g8f6`);
+  await engine.analyze(START, { startFen: START, moves: [] });
+  expect(sent).toContain(`position fen ${START}`);
 });

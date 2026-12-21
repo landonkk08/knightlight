@@ -13,7 +13,8 @@ export type Fact =
   | { kind: 'threatensMate'; backRank: boolean }
   | { kind: 'check' }
   | { kind: 'captures'; piece: PieceRef }
-  | { kind: 'fork'; targets: [PieceRef, PieceRef] }
+  // `takeable`: the forking piece, when the player can just take it.
+  | { kind: 'fork'; targets: [PieceRef, PieceRef]; takeable?: PieceRef }
   | { kind: 'pin'; front: PieceRef; back: PieceRef }
   | { kind: 'skewer'; front: PieceRef; back: PieceRef }
   | { kind: 'discovered'; moved: PieceSymbol; attacker: PieceRef; target: PieceRef }
@@ -23,9 +24,12 @@ export type Fact =
   // What the player's own move allowed (myMoveFacts).
   | { kind: 'allowsMate'; inMoves: number; replySan: string }
   | { kind: 'losesPiece'; piece: PieceRef; replySan: string }
-  | { kind: 'nowHanging'; piece: PieceRef }
+  // `defended`: guarded, but something cheaper attacks it.
+  | { kind: 'nowHanging'; piece: PieceRef; defended: boolean }
   | { kind: 'leftHanging'; piece: PieceRef }
-  // What a suggested move does (ideaFacts).
+  // The move ended the game level.
+  | { kind: 'draw'; how: 'repetition' | 'stalemate' }
+  // What a suggested move does (ideaFacts); also the player's own checkmate.
   | { kind: 'mate' }
   | { kind: 'attacks'; piece: PieceRef }
   | { kind: 'defends'; piece: PieceRef };

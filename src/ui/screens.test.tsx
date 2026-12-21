@@ -7,6 +7,7 @@ import { useRecentGames } from './useRecentGames';
 import { toSummary, type GameSummary } from '../games/summary';
 import type { ChessComGame } from '../chesscom/types';
 import month from '../test/fixtures/month.json';
+import * as parser from '../game/parseGame';
 
 const games = (month.games as ChessComGame[])
   .map((g) => toSummary(g, 'TestUser'))
@@ -129,6 +130,19 @@ describe('useRecentGames', () => {
     expect(fn).toHaveBeenCalledWith(`${A}/2026/10`);
     expect(fn).not.toHaveBeenCalledWith(`${A}/2026/09`);
     expect(result.current.hasOlder).toBe(true);
+  });
+
+  test('lists games without reading their moves, so a busy month doesn’t freeze the page', async () => {
+    const spy = vi.spyOn(parser, 'parseGame');
+    stubFetch({
+      [`${A}/archives`]: { status: 200, body: { archives: [`${A}/2026/12`] } },
+      [`${A}/2026/12`]: { status: 200, body: month },
+    });
+    const { result } = renderHook(() => useRecentGames('TestUser'));
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(result.current.games).toHaveLength(3);
+    expect(spy).not.toHaveBeenCalled();
+    spy.mockRestore();
   });
 
   test('a user with no games at all is ready with an empty list', async () => {

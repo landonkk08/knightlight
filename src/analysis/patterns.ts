@@ -1,4 +1,4 @@
-import { Chess, type Color, type Move, type PieceSymbol, type Square } from 'chess.js';
+import { Chess, type Color, type Move, type Square } from 'chess.js';
 import type { Ply } from '../game/parseGame';
 import type { PieceRef } from './facts';
 import { PIECE_VALUE, isInDanger } from './sacrifice';
@@ -28,11 +28,14 @@ function step(sq: Square, df: number, dr: number): Square | null {
 }
 
 /** The square a capture actually took from (differs from `to` for en passant). */
-export function capturedSquare(ply: Pick<Ply, 'piece' | 'captured' | 'from' | 'to' | 'fenBefore'>): Square {
-  if (ply.piece === 'p' && ply.captured === 'p' && !new Chess(ply.fenBefore).get(ply.to as Square)) {
-    return (ply.to[0] + ply.from[1]) as Square;
-  }
-  return ply.to as Square;
+export function capturedSquare(before: Chess, move: { piece: string; captured?: string; from: string; to: string }): Square {
+  const enPassant = move.piece === 'p' && move.captured === 'p' && !before.get(move.to as Square);
+  return (enPassant ? move.to[0] + move.from[1] : move.to) as Square;
+}
+
+/** Whether `chess`'s side to move can legally capture on `square` (a pinned piece can't). */
+export function canCapture(chess: Chess, square: Square): boolean {
+  return chess.moves({ verbose: true }).some((m) => m.to === square && !!m.captured);
 }
 
 export type LineHit = { pinner: Square; front: PieceRef; back: PieceRef; kind: 'pin' | 'skewer' };
@@ -142,5 +145,3 @@ export function isBackRankMate(m: Move): boolean {
   const backRank = m.color === 'w' ? '8' : '1';
   return (m.piece === 'r' || m.piece === 'q') && m.to[1] === backRank;
 }
-
-export type { PieceSymbol };

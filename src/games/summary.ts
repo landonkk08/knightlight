@@ -23,9 +23,9 @@ function toResult(code: string): GameResult {
   return 'loss';
 }
 
-/** Converts a chess.com game into a row for the game list, from `username`'s side. Returns null for variants or games they didn't play. */
+/** Converts a chess.com game into a row for the game list, from `username`'s side. Returns null for variants, games without moves on record, or games they didn't play. */
 export function toSummary(game: ChessComGame, username: string): GameSummary | null {
-  if (game.rules !== 'chess') return null;
+  if (game.rules !== 'chess' || !game.pgn) return null;
   const me = username.trim().toLowerCase();
   let myColor: 'white' | 'black';
   if (game.white.username.toLowerCase() === me) myColor = 'white';

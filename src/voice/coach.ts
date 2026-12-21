@@ -71,7 +71,6 @@ function assemble(opener: string, body: string[], closing: string | null): strin
 
 const NEEDS_TIP: Grade[] = ['inaccuracy', 'mistake', 'blunder', 'missedWin'];
 
-
 function tipFor(mine: Fact[], better: Fact[]): keyof typeof TIPS {
   const first = mine[0]?.kind;
   if (first === 'allowsMate') return 'mate';
@@ -89,7 +88,6 @@ function tipFor(mine: Fact[], better: Fact[]): keyof typeof TIPS {
 /** Coach text for one of the player's own moves. */
 export function coachMyMove(input: {
   grade: Grade;
-  san: string;
   facts: Fact[];
   better: { san: string; facts: Fact[] } | null;
   seed: string;
@@ -106,7 +104,6 @@ export function coachMyMove(input: {
 /** Coach text for one of the opponent's moves. */
 export function coachOpponentMove(input: {
   verdict: OpponentVerdict;
-  san: string;
   facts: Fact[];
   reply: { san: string; facts: Fact[] } | null;
   seed: string;

@@ -42,10 +42,10 @@ function review(i: number, extra: Partial<MoveReview>): MoveReview {
     bestLineUci: [],
     bestLineSan: [],
     opponentReplyUci: null,
-    opponentReplySan: null,
     bestReplyLineUci: [],
     bestReplyLineSan: [],
     forcedMate: null,
+    draw: null,
     ...extra,
   };
 }
@@ -250,4 +250,40 @@ test('coming back to a move starts fresh, not in the engine line', async () => {
   fireEvent.keyDown(window, { key: 'ArrowLeft' });
   expect(boardFen()).toBe(parsed.plies[3].fenAfter);
   expect(within(screen.getByRole('group', { name: 'Engine line' })).getByRole('button', { name: /Nc3/ }).getAttribute('aria-pressed')).toBe('false');
+});
+
+test('"Show best reply" comes back from the engine line with the arrow on', async () => {
+  setup();
+  for (let i = 0; i < 5; i++) fireEvent.keyDown(window, { key: 'ArrowRight' });
+  const button = () => screen.getByRole('button', { name: 'Show best reply' });
+  expect(button()).toHaveAttribute('aria-pressed', 'true');
+  await userEvent.click(within(screen.getByRole('group', { name: /Engine line/ })).getByRole('button', { name: /Bc5/ }));
+  expect(button()).toHaveAttribute('aria-pressed', 'false');
+  await userEvent.click(button());
+  expect(button()).toHaveAttribute('aria-pressed', 'true');
+  expect(boardFen()).toBe(parsed.plies[4].fenAfter);
+});
+
+test('Alt, Ctrl and Cmd with an arrow are left to the browser', () => {
+  const { feedback } = setup();
+  for (const mod of ['altKey', 'ctrlKey', 'metaKey']) {
+    // fireEvent returns false when the page cancelled the key.
+    expect(fireEvent.keyDown(window, { key: 'ArrowRight', [mod]: true })).toBe(true);
+  }
+  expect(feedback()).toHaveTextContent('Start of game');
+});
+
+test('checkmate and draws are named in the feedback', () => {
+  const show = (extra: Partial<MoveReview>, i: number, plies = parsed.plies) => {
+    const r = { ...review(i, extra), ply: plies[i] };
+    const { unmount } = render(<ReviewScreen game={game} analysis={{ whiteWinStart: 50, reviews: [r] }} startFen={parsed.startFen} onBack={vi.fn()} />);
+    fireEvent.keyDown(window, { key: 'ArrowRight' });
+    const text = screen.getByRole('region', { name: 'Move feedback' }).textContent;
+    unmount();
+    return text;
+  };
+  const mate = parseGame('1. f3 e5 2. g4 Qh4# 0-1', '300').plies;
+  expect(show({ grade: 'best' }, 3, mate)).toMatch(/Best ?Checkmate/);
+  expect(show({ opponentVerdict: 'checkmate' }, 2)).toMatch(/Checkmate/);
+  expect(show({ grade: 'missedWin', draw: 'repetition' }, 3)).toMatch(/third time/);
 });

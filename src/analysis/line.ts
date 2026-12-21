@@ -1,9 +1,10 @@
-import { Chess } from 'chess.js';
+import { Chess, type Move } from 'chess.js';
 
 /** The most half-moves of an engine line we show. */
 export const MAX_LINE = 6;
 
-function play(chess: Chess, uci: string) {
+/** Plays an engine move (uci) on the board. Returns null if it isn't legal. */
+export function playUci(chess: Chess, uci: string): Move | null {
   try {
     return chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
   } catch {
@@ -16,7 +17,7 @@ export function uciLineToSan(fen: string, ucis: string[], max = MAX_LINE): strin
   const chess = new Chess(fen);
   const out: string[] = [];
   for (const uci of ucis.slice(0, max)) {
-    const m = play(chess, uci);
+    const m = playUci(chess, uci);
     if (!m) break;
     out.push(m.san);
   }
@@ -28,7 +29,7 @@ export function fenAfterLine(fen: string, ucis: string[], count: number): { fen:
   const chess = new Chess(fen);
   let lastMove: { from: string; to: string } | null = null;
   for (const uci of ucis.slice(0, Math.max(0, count))) {
-    const m = play(chess, uci);
+    const m = playUci(chess, uci);
     if (!m) break;
     lastMove = { from: m.from, to: m.to };
   }

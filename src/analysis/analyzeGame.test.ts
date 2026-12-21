@@ -7,13 +7,15 @@ import type { PositionEval } from './types';
 /** Stand-in engine: a canned eval per FEN, or "first legal move, equal score". */
 class FakeEngine implements Engine {
   calls: string[] = [];
+  histories: ({ startFen: string; moves: string[] } | undefined)[] = [];
   terminate = vi.fn();
   private canned: Record<string, PositionEval>;
   constructor(canned: Record<string, PositionEval> = {}) {
     this.canned = canned;
   }
-  async analyze(fen: string): Promise<PositionEval> {
+  async analyze(fen: string, history?: { startFen: string; moves: string[] }): Promise<PositionEval> {
     this.calls.push(fen);
+    this.histories.push(history);
     if (this.canned[fen]) return this.canned[fen];
     const first = new Chess(fen).moves({ verbose: true })[0];
     return { lines: [{ move: first.lan, score: { kind: 'cp', value: 0 } }] };
@@ -152,7 +154,7 @@ describe('opponent moves', () => {
   });
 });
 
-test('keeps the engine lines and the opponent’s best reply in SAN', async () => {
+test('keeps the engine lines and the opponent’s best reply', async () => {
   const game = parseGame(FOUR_PLY, '300');
   const [p0, p1, p2] = game.plies;
   const engine = new FakeEngine({
@@ -166,10 +168,8 @@ test('keeps the engine lines and the opponent’s best reply in SAN', async () =
   // My move 1.e4
   expect(r[0].bestLineSan).toEqual(['d4', 'd5', 'c4']);
   expect(r[0].opponentReplyUci).toBe('c7c5');
-  expect(r[0].opponentReplySan).toBe('c5');
   expect(r[0].bestReplyLineSan).toEqual([]);
   // Opponent's move 1...e5
-  expect(r[1].opponentReplySan).toBeNull();
   expect(r[1].bestReplyLineUci).toEqual(['g1f3', 'b8c6', 'f1b5']);
   expect(r[1].bestReplyLineSan).toEqual(['Nf3', 'Nc6', 'Bb5']);
   expect(r[1].forcedMate).toBeNull();
@@ -204,4 +204,42 @@ test('no forced mate once the game is over', async () => {
   const game = parseGame(FOOLS_MATE, '300');
   const r = (await analyzeGame(game, 'b', new FakeEngine(), () => {})).reviews;
   expect(r[3].forcedMate).toBeNull();
+});
+
+test('being checkmated has its own verdict', async () => {
+  const game = parseGame(FOOLS_MATE, '300');
+  const r = (await analyzeGame(game, 'w', new FakeEngine(), () => {})).reviews;
+  expect(r[3].opponentVerdict).toBe('checkmate');
+  expect(r[1].opponentVerdict).not.toBe('checkmate');
+});
+
+describe('draws', () => {
+  const REPEAT = '1. Nf3 Nf6 2. Ng1 Ng8 3. Nf3 Nf6 4. Ng1 Ng8 1/2-1/2';
+
+  test('repeating a won position into a draw is a missed win, not a good move', async () => {
+    const game = parseGame(REPEAT, '300');
+    const last = game.plies.at(-1)!;
+    const engine = new FakeEngine({ [last.fenBefore]: { lines: [{ move: 'e7e5', score: { kind: 'cp', value: 600 } }] } });
+    const result = await analyzeGame(game, 'b', engine, () => {});
+    const r = result.reviews.at(-1)!;
+    expect(r.grade).toBe('missedWin');
+    expect(r.winAfter).toBe(50);
+    expect(r.draw).toBe('repetition');
+    expect(result.reviews.slice(0, -1).every((x) => x.draw === null)).toBe(true);
+    // The drawn position isn't sent to the engine, which can't see repetitions from a position alone.
+    expect(engine.calls).toHaveLength(game.plies.length);
+  });
+
+  test('stalemate is recorded as a draw', async () => {
+    const game = parseGame(STALEMATE, '300');
+    expect((await analyzeGame(game, 'w', new FakeEngine(), () => {})).reviews.at(-1)!.draw).toBe('stalemate');
+  });
+
+  test('the engine is told the moves so far, so it knows about repetitions', async () => {
+    const game = parseGame(FOUR_PLY, '300');
+    const engine = new FakeEngine();
+    await analyzeGame(game, 'w', engine, () => {});
+    expect(engine.histories[0]).toEqual({ startFen: game.startFen, moves: [] });
+    expect(engine.histories[3]).toEqual({ startFen: game.startFen, moves: ['e2e4', 'e7e5', 'g1f3'] });
+  });
 });

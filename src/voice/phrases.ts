@@ -36,11 +36,22 @@ export const VERDICT_OPENERS: Record<OpponentVerdict, string[]> = {
   strong: ['Your opponent found a good one.', 'Strong move by your opponent.', 'Respect, that was a strong move.'],
   solid: ['A sensible move from them.', 'A solid move by your opponent.', 'Nothing special from them, but nothing wrong either.'],
   slip: ['They slipped a little here.', 'Your opponent was a bit careless.', 'A small inaccuracy from them.'],
+  checkmate: ["That's checkmate, so the game ends here.", 'Checkmate. This one got away.', 'They found checkmate.'],
   mistake: ["That's a mistake by your opponent. Pounce!", 'They just gave you a chance!', 'Your opponent went wrong here.'],
 };
 
+const DRAW: NonNullable<Table['draw']> = (f) =>
+  f.how === 'repetition'
+    ? [
+        "That's the same position for the third time, so the game is a draw.",
+        'The position came up a third time: a draw by repetition.',
+        'Same position, third time, and that makes it a draw.',
+      ]
+    : ["That's stalemate: no legal moves, so it's a draw.", 'Stalemate! With no legal moves left, the game is a draw.', "There's no legal move left and no check, so it's a draw."];
+
 /** Sentences about what the opponent's move does to you. */
 export const THEIR_MOVE_SENTENCES: Table = {
+  draw: DRAW,
   forcedMate: (f) => [
     `They now have a forced checkmate in ${f.inMoves}.`,
     `From here they can force mate in ${f.inMoves}.`,
@@ -56,11 +67,20 @@ export const THEIR_MOVE_SENTENCES: Table = {
     `Your ${at(f.piece)} is gone.`,
     `They grabbed your ${at(f.piece)}.`,
   ],
-  fork: (f) => [
-    `It's a fork: your ${at(f.targets[0])} and your ${at(f.targets[1])} are both attacked.`,
-    `Fork! They hit your ${at(f.targets[0])} and your ${at(f.targets[1])} at once.`,
-    `Your ${at(f.targets[0])} and your ${at(f.targets[1])} are under attack at the same time.`,
-  ],
+  fork: (f) => {
+    const both = `your ${at(f.targets[0])} and your ${at(f.targets[1])}`;
+    if (f.takeable)
+      return [
+        `It looks like a fork on ${both}, but you can take the ${at(f.takeable)}.`,
+        `They're hitting ${both}, but you can just take the ${at(f.takeable)}.`,
+        `Don't panic about ${both}: you can take the ${at(f.takeable)}.`,
+      ];
+    return [
+      `It's a fork: your ${at(f.targets[0])} and your ${at(f.targets[1])} are both attacked.`,
+      `Fork! They hit your ${at(f.targets[0])} and your ${at(f.targets[1])} at once.`,
+      `Your ${at(f.targets[0])} and your ${at(f.targets[1])} are under attack at the same time.`,
+    ];
+  },
   pin: (f) => [
     `Your ${at(f.front)} is pinned to your ${at(f.back)}.`,
     `They pinned your ${at(f.front)} to your ${at(f.back)}.`,
@@ -95,6 +115,8 @@ export const THEIR_MOVE_SENTENCES: Table = {
 
 /** Sentences about what your own move allowed. */
 export const MY_MOVE_SENTENCES: Table = {
+  draw: DRAW,
+  mate: () => ["That's checkmate. You won the game!", 'Checkmate, game over. Well done!', "And that's mate. You finished the job."],
   allowsMate: (f) =>
     f.inMoves <= 1
       ? [`That allows checkmate with ${f.replySan}.`, `Now ${f.replySan} is checkmate.`, `This lets them mate with ${f.replySan}.`]
@@ -108,11 +130,18 @@ export const MY_MOVE_SENTENCES: Table = {
     `Now ${f.replySan} picks up your ${piece(f.piece.type)}.`,
     `Careful: ${f.replySan} wins your ${piece(f.piece.type)}.`,
   ],
-  nowHanging: (f) => [
-    `Your ${at(f.piece)} lost its defender.`,
-    `That leaves your ${at(f.piece)} unprotected.`,
-    `Your ${at(f.piece)} can now be taken.`,
-  ],
+  nowHanging: (f) =>
+    f.defended
+      ? [
+          `Your ${at(f.piece)} is guarded, but something cheaper now attacks it.`,
+          `That lets a less valuable piece attack your ${at(f.piece)}.`,
+          `Your ${at(f.piece)} is now attacked by a cheaper piece, so guarding it isn't enough.`,
+        ]
+      : [
+          `Your ${at(f.piece)} has no defender now.`,
+          `That leaves your ${at(f.piece)} unprotected.`,
+          `Your ${at(f.piece)} can now be taken.`,
+        ],
   leftHanging: (f) => [
     `Your ${at(f.piece)} can just be taken.`,
     `The ${at(f.piece)} isn't safe there.`,
@@ -128,7 +157,7 @@ export const IDEA_CLAUSES: Table = {
   fork: (f) => [`forks their ${at(f.targets[0])} and ${at(f.targets[1])}`, `attacks their ${at(f.targets[0])} and ${at(f.targets[1])} at once`],
   pin: (f) => [`pins their ${at(f.front)} to their ${at(f.back)}`, `pins their ${at(f.front)} against their ${at(f.back)}`],
   skewer: (f) => [`skewers their ${at(f.front)} and ${at(f.back)}`, `lines up a skewer on their ${at(f.front)} and ${at(f.back)}`],
-  attacks: (f) => [`attacks their ${at(f.piece)}`, `goes after their loose ${at(f.piece)}`],
+  attacks: (f) => [`attacks their ${at(f.piece)}`, `goes after their ${at(f.piece)}`],
   defends: (f) => [`guards your ${at(f.piece)}`, `protects your ${at(f.piece)}`],
   threatensMate: (f) => (f.backRank ? ['threatens a back-rank mate', 'sets up mate on the back rank'] : ['threatens checkmate', 'sets up a mating threat']),
 };

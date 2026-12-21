@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { fetchArchives, fetchMonth, UserNotFoundError } from '../chesscom/api';
 import { toSummary, sortNewestFirst, type GameSummary } from '../games/summary';
-import { parseGame } from '../game/parseGame';
 
 const ENOUGH_GAMES = 20;
 const MAX_FIRST_MONTHS = 3;
@@ -15,18 +14,9 @@ export type RecentGames = {
   retry: () => void;
 };
 
-function readable(g: GameSummary): boolean {
-  try {
-    parseGame(g.pgn, g.timeControl);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 async function loadMonth(url: string, username: string): Promise<GameSummary[]> {
   const raw = await fetchMonth(url);
-  return raw.map((g) => toSummary(g, username)).filter((g): g is GameSummary => g !== null && readable(g));
+  return raw.map((g) => toSummary(g, username)).filter((g): g is GameSummary => g !== null);
 }
 
 /** The player's recent finished games, newest first, a month at a time. */

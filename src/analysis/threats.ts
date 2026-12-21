@@ -3,7 +3,7 @@ import type { Ply } from '../game/parseGame';
 import type { Fact, PieceRef } from './facts';
 import type { MoveReview } from './analyzeGame';
 import { isInDanger, isSacrifice } from './sacrifice';
-import { byValueDesc, capturedSquare, discoveredAttack, findPins, findTrapped, isBackRankMate, mateInOne, other, piecesOf, value } from './patterns';
+import { byValueDesc, canCapture, capturedSquare, discoveredAttack, findPins, findTrapped, isBackRankMate, mateInOne, other, piecesOf, value } from './patterns';
 
 /** At most this many facts about one move. */
 export const MAX_FACTS = 3;
@@ -19,9 +19,9 @@ export function forkTargets(chess: Chess, from: Square, owner: Color): PieceRef[
 
 /**
  * What an opponent's move does to the player's position, most important first, at most 3.
- * `ply` is the opponent's move; `forcedMate` comes from the engine (see MoveReview).
+ * `ply` is the opponent's move; `forcedMate` and `bestReplyUci` come from the engine (see MoveReview).
  */
-export function opponentFacts(ply: Ply, forcedMate?: MoveReview['forcedMate']): Fact[] {
+export function opponentFacts(ply: Ply, forcedMate?: MoveReview['forcedMate'], bestReplyUci?: string | null): Fact[] {
   const out: Fact[] = [];
   const mover = ply.color;
   const owner = other(mover);
@@ -40,18 +40,23 @@ export function opponentFacts(ply: Ply, forcedMate?: MoveReview['forcedMate']): 
   if (inCheck && !after.isCheckmate()) out.push({ kind: 'check' });
 
   if (ply.captured) {
-    const piece: PieceRef = { type: ply.captured as PieceRef['type'], square: capturedSquare(ply) };
+    const piece: PieceRef = { type: ply.captured as PieceRef['type'], square: capturedSquare(before, ply) };
     out.push({ kind: 'captures', piece });
   }
 
-  const forked = forkTargets(after, ply.to as Square, owner);
+  const movedTo = ply.to as Square;
+  const moved: PieceRef = { type: after.get(movedTo)!.type, square: movedTo };
+  const canTakeMoved = canCapture(after, movedTo);
+  const forked = forkTargets(after, movedTo, owner);
   if (forked.length >= 2) {
-    out.push({ kind: 'fork', targets: [forked[0], forked[1]] });
+    const takeable = canTakeMoved && (bestReplyUci?.slice(2, 4) === movedTo || isInDanger(after, movedTo, mover));
+    out.push({ kind: 'fork', targets: [forked[0], forked[1]], ...(takeable ? { takeable: moved } : {}) });
+    if (takeable) name(moved);
     name(forked[0], forked[1]);
   }
 
   const discovered = discoveredAttack(ply);
-  const pinners = [ply.to as Square, ...(discovered ? [discovered.attacker.square] : [])];
+  const pinners = [movedTo, ...(discovered ? [discovered.attacker.square] : [])];
   for (const hit of findPins(after, pinners, mover)) {
     if (named.has(hit.front.square)) continue;
     out.push({ kind: hit.kind, front: hit.front, back: hit.back });
@@ -81,7 +86,7 @@ export function opponentFacts(ply: Ply, forcedMate?: MoveReview['forcedMate']): 
     .sort(byValueDesc);
   if (newlyInDanger.length > 0) out.push({ kind: 'underAttack', piece: newlyInDanger[0] });
 
-  if (isSacrifice(ply.fenAfter, ply)) out.push({ kind: 'hanging', piece: { type: ply.piece as PieceRef['type'], square: ply.to as Square } });
+  if (canTakeMoved && !named.has(movedTo) && isSacrifice(ply.fenAfter, ply)) out.push({ kind: 'hanging', piece: moved });
 
   return out.slice(0, MAX_FACTS);
 }

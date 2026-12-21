@@ -113,3 +113,29 @@ test('never more than three facts', () => {
   const ply = plyFrom('4k3/8/8/8/3n4/8/8/R3K3 b - - 0 1', 'Nc2+');
   expect(opponentFacts(ply, { winner: 'b', inMoves: 4 }).length).toBeLessThanOrEqual(3);
 });
+
+describe('a fork by a piece you can take', () => {
+  const FORK = 'r3k3/3q4/8/3N4/8/8/8/4K3 w - - 0 1'; // Nc7+ forks king and rook, but the queen takes it
+
+  test('says which piece can be taken, once', () => {
+    const facts = opponentFacts(plyFrom(FORK, 'Nc7+'));
+    expect(facts).toEqual([
+      { kind: 'check' },
+      { kind: 'fork', targets: [{ type: 'k', square: 'e8' }, { type: 'r', square: 'a8' }], takeable: { type: 'n', square: 'c7' } },
+    ]);
+  });
+
+  test('a loose forking piece nothing can legally take is a real fork', () => {
+    // The only attacker, the bishop on d8, is pinned to its king by the rook on h8.
+    const facts = opponentFacts(plyFrom('r2bk2R/8/8/3N4/8/8/8/4K3 w - - 0 1', 'Nc7+'));
+    expect(facts.find((f) => f.kind === 'fork')).toEqual({ kind: 'fork', targets: [{ type: 'k', square: 'e8' }, { type: 'r', square: 'a8' }] });
+    expect(facts.map((f) => f.kind)).not.toContain('hanging');
+  });
+
+  test('taking it as the engine’s best reply counts, even if it is defended', () => {
+    // The queen on d5 is guarded by the pawn on e4, and hits the rook on a8 and the knight on g8.
+    const ply = plyFrom('r3k1n1/3q4/8/8/4P3/8/8/3QK3 w - - 0 1', 'Qd5');
+    const fork = opponentFacts(ply, null, 'd7d5').find((f) => f.kind === 'fork');
+    expect(fork).toMatchObject({ takeable: { type: 'q', square: 'd5' } });
+  });
+});

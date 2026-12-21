@@ -17,7 +17,7 @@ export function GameSummaryBar({ game, analysis }: { game: GameSummary; analysis
       <ul className="grade-counts">
         {ALL_GRADES.filter((g) => counts[g] > 0).map((g) => (
           <li key={g}>
-            <span className="count" style={{ background: GRADE_INFO[g].color }}>
+            <span className="count" style={{ background: GRADE_INFO[g].color, color: GRADE_INFO[g].ink }}>
               {counts[g]}
             </span>
             <span>{GRADE_INFO[g].label}</span>

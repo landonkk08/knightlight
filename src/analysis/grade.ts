@@ -4,10 +4,9 @@ import { winPct, negate } from './winChance';
 import { isSacrifice } from './sacrifice';
 
 /** Win chance (0–100) for the player who just moved, read from the position after their move. */
-function moverWinAfter(after: PositionEval): number {
+export function moverWinAfter(after: PositionEval): number {
   if (after.terminal === 'checkmate') return 100; // the mover delivered mate
-  if (after.terminal === 'stalemate') return 50;
-  if (after.lines.length === 0) return 50;
+  if (after.lines.length === 0) return 50; // stalemate or repetition
   return winPct(negate(after.lines[0].score));
 }
 

@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import type { MoveReview } from '../../analysis/analyzeGame';
+import type { Fact } from '../../analysis/facts';
 import { ideaFacts, myMoveFacts } from '../../analysis/explain';
 import { opponentFacts } from '../../analysis/threats';
 import { formatClock } from '../../game/parseGame';
@@ -29,6 +30,7 @@ function timeLine(r: MoveReview): string | null {
 function useCoach(review: MoveReview | null, mine: boolean, seed: string) {
   return useMemo(() => {
     if (!review) return null;
+    const draw: Fact[] = review.draw ? [{ kind: 'draw', how: review.draw }] : [];
     if (mine && review.grade) {
       const better =
         !NO_BETTER_MOVE.includes(review.grade) && review.bestMoveUci && review.bestMoveSan
@@ -36,8 +38,7 @@ function useCoach(review: MoveReview | null, mine: boolean, seed: string) {
           : null;
       return coachMyMove({
         grade: review.grade,
-        san: review.ply.san,
-        facts: myMoveFacts(review.ply, review.opponentReplyUci, review.forcedMate, review.grade),
+        facts: [...draw, ...myMoveFacts(review.ply, review.opponentReplyUci, review.forcedMate, review.grade)],
         better,
         seed,
       });
@@ -45,8 +46,7 @@ function useCoach(review: MoveReview | null, mine: boolean, seed: string) {
     if (!review.opponentVerdict) return null;
     return coachOpponentMove({
       verdict: review.opponentVerdict,
-      san: review.ply.san,
-      facts: opponentFacts(review.ply, review.forcedMate),
+      facts: [...draw, ...opponentFacts(review.ply, review.forcedMate, review.bestReplyUci)],
       reply: review.bestReplyUci ? ideaFacts(review.ply.fenAfter, review.bestReplyUci) : null,
       seed,
     });
@@ -75,9 +75,14 @@ export function FeedbackBox({ review, mine, seed, showArrow, onToggleArrow, line
       <section className="panel feedback" aria-label="Move feedback">
         <p className="feedback-title">
           <b>{moveLabel(review.ply)}</b>{' '}
-          <span className="badge" style={{ background: info.color }}>
+          <span className="badge" style={{ background: info.color, color: info.ink }}>
             {info.label}
-          </span>
+          </span>{' '}
+          {review.ply.san.endsWith('#') && (
+            <span className="badge" style={{ background: GRADE_INFO.best.color, color: GRADE_INFO.best.ink }}>
+              Checkmate
+            </span>
+          )}
         </p>
         {coachText}
         {coach?.tip && (
@@ -107,7 +112,7 @@ export function FeedbackBox({ review, mine, seed, showArrow, onToggleArrow, line
       <p className="feedback-title">
         <b>{moveLabel(review.ply)}</b> <span className="label">Opponent</span>{' '}
         {verdict && (
-          <span className="badge verdict" style={{ background: verdict.color }}>
+          <span className="badge" style={{ background: verdict.color, color: verdict.ink }}>
             {verdict.label}
           </span>
         )}

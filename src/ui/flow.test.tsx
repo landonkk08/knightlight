@@ -104,6 +104,14 @@ test('AnalyzingScreen: an engine crash part-way shows a message instead of hangi
   expect(engine.terminate).toHaveBeenCalled();
 });
 
+test('AnalyzingScreen: a game that can’t be read says so and never starts the engine', async () => {
+  const factory = vi.fn(async () => fakeEngine());
+  render(<AnalyzingScreen game={{ ...game, pgn: '1. e4 Qxh7 *' }} onDone={vi.fn()} onCancel={vi.fn()} engineFactory={factory} />);
+  expect(await screen.findByRole('alert')).toHaveTextContent("This game couldn't be read, so it can't be reviewed.");
+  expect(screen.getByRole('button', { name: 'Back to games' })).toBeInTheDocument();
+  expect(factory).not.toHaveBeenCalled();
+});
+
 describe('App', () => {
   afterEach(() => vi.unstubAllGlobals());
 

@@ -1,9 +1,15 @@
 import type { EngineLine, PositionEval } from '../analysis/types';
 import { parseInfo, type InfoLine } from './uci';
 
+/** The moves (uci) played from `startFen` to reach a position. */
+export type GameHistory = { startFen: string; moves: string[] };
+
 export interface Engine {
-  /** Best line first, up to 2 lines, scores from the side to move's point of view. */
-  analyze(fen: string): Promise<PositionEval>;
+  /**
+   * Best line first, up to 2 lines, scores from the side to move's point of view.
+   * With `history` (the game that led to `fen`), the engine also knows about repetitions.
+   */
+  analyze(fen: string, history?: GameHistory): Promise<PositionEval>;
   terminate(): void;
 }
 
@@ -11,6 +17,8 @@ export type StockfishOptions = { movetimeMs?: number; workerUrl?: string };
 
 /** Extra time allowed beyond the move time before a silent engine counts as stopped. */
 const SILENCE_GRACE_MS = 5000;
+/** How long the engine may take to load before we give up. */
+const STARTUP_LIMIT_MS = 20_000;
 
 /** Starts Stockfish in a Web Worker and resolves once it is ready for positions. */
 export function createStockfish(opts: StockfishOptions = {}): Promise<Engine> {
@@ -52,7 +60,7 @@ export function createStockfish(opts: StockfishOptions = {}): Promise<Engine> {
   let queue: Promise<unknown> = Promise.resolve();
 
   const engine: Engine = {
-    analyze(fen: string) {
+    analyze(fen, history) {
       const run = () =>
         new Promise<PositionEval>((resolve, reject) => {
           if (terminated) return reject(new Error('The analysis engine stopped'));
@@ -85,7 +93,8 @@ export function createStockfish(opts: StockfishOptions = {}): Promise<Engine> {
               finish({ ok: { lines } });
             }
           };
-          send(`position fen ${fen}`);
+          const moves = history?.moves.length ? ` moves ${history.moves.join(' ')}` : '';
+          send(`position fen ${history?.startFen ?? fen}${moves}`);
           send(`go movetime ${movetimeMs}`);
         });
       const p = queue.then(run, run);
@@ -101,7 +110,13 @@ export function createStockfish(opts: StockfishOptions = {}): Promise<Engine> {
   };
 
   return new Promise<Engine>((resolve, reject) => {
-    rejectStartup = reject;
+    const timer = setTimeout(() => rejectStartup?.(new Error("The analysis engine couldn't start: no answer")), STARTUP_LIMIT_MS);
+    rejectStartup = (e) => {
+      clearTimeout(timer);
+      rejectStartup = null;
+      worker.terminate();
+      reject(e);
+    };
     (async () => {
       const uciok = waitFor('uciok');
       send('uci');
@@ -111,6 +126,7 @@ export function createStockfish(opts: StockfishOptions = {}): Promise<Engine> {
       const readyok = waitFor('readyok');
       send('isready');
       await readyok;
+      clearTimeout(timer);
       ready = true;
       rejectStartup = null;
       resolve(engine);

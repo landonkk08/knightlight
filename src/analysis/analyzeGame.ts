@@ -2,8 +2,8 @@ import { Chess } from 'chess.js';
 import type { ParsedGame, Ply } from '../game/parseGame';
 import type { Engine } from '../engine/engine';
 import { ALL_GRADES, type EngineLine, type Grade, type PositionEval } from './types';
-import { gradeMove } from './grade';
-import { winPct, negate } from './winChance';
+import { gradeMove, moverWinAfter } from './grade';
+import { winPct } from './winChance';
 import { MAX_LINE, uciLineToSan } from './line';
 
 export type MoveReview = {
@@ -28,16 +28,18 @@ export type MoveReview = {
   bestLineSan: string[];
   /** Player's moves only: the opponent's best answer to the move. */
   opponentReplyUci: string | null;
-  opponentReplySan: string | null;
   /** Opponent moves only: the engine's line starting with the player's best reply. */
   bestReplyLineUci: string[];
   bestReplyLineSan: string[];
   /** A forced checkmate the engine sees after the move, if any. */
   forcedMate: { winner: 'w' | 'b'; inMoves: number } | null;
+  /** How the move ended the game level, if it did. */
+  draw: 'repetition' | 'stalemate' | null;
 };
 
-export type OpponentVerdict = 'strong' | 'solid' | 'slip' | 'mistake';
+export type OpponentVerdict = 'strong' | 'solid' | 'slip' | 'mistake' | 'checkmate';
 
+/** The verdict for a move with this grade. (Checkmate gets its own verdict in analyzeGame.) */
 export function verdictFor(g: Grade): OpponentVerdict {
   switch (g) {
     case 'brilliant':
@@ -66,7 +68,7 @@ function terminalOf(fen: string): PositionEval['terminal'] {
 /** Win chance for the side to move in this position. */
 function sideToMoveWin(e: PositionEval): number {
   if (e.terminal === 'checkmate') return 0;
-  if (e.terminal === 'stalemate' || e.lines.length === 0) return 50;
+  if (e.lines.length === 0) return 50; // stalemate or repetition
   return winPct(e.lines[0].score);
 }
 
@@ -75,14 +77,19 @@ function whiteWin(fen: string, e: PositionEval): number {
   return fen.split(' ')[1] === 'w' ? stm : 100 - stm;
 }
 
-function toSan(fen: string, uci: string): string | null {
-  try {
-    const c = new Chess(fen);
-    return c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }).san;
-  } catch {
-    return null;
-  }
+/** For each position, whether it is on the board for at least the third time (a draw on chess.com). */
+function repeatedThrice(fens: string[]): boolean[] {
+  const seen = new Map<string, number>();
+  return fens.map((fen) => {
+    // Pieces, side to move, castling and en passant; not the move counters.
+    const key = fen.split(' ').slice(0, 4).join(' ');
+    const n = (seen.get(key) ?? 0) + 1;
+    seen.set(key, n);
+    return n >= 3;
+  });
 }
+
+const toSan = (fen: string, uci: string): string | null => uciLineToSan(fen, [uci])[0] ?? null;
 
 function lineOf(fen: string, line: EngineLine | undefined): { uci: string[]; san: string[] } {
   if (!line) return { uci: [], san: [] };
@@ -112,11 +119,13 @@ export async function analyzeGame(
   const fens = [game.startFen, ...game.plies.map((p) => p.fenAfter)];
   const total = fens.length;
   const evals: PositionEval[] = [];
+  const repeated = repeatedThrice(fens);
+  const moves = game.plies.map((p) => p.uci);
 
   for (let i = 0; i < fens.length; i++) {
     if (signal?.aborted) throw abortError();
-    const terminal = terminalOf(fens[i]);
-    evals.push(terminal ? { lines: [], terminal } : await engine.analyze(fens[i]));
+    const terminal = terminalOf(fens[i]) ?? (repeated[i] ? 'repetition' : undefined);
+    evals.push(terminal ? { lines: [], terminal } : await engine.analyze(fens[i], { startFen: game.startFen, moves: moves.slice(0, i) }));
     if (signal?.aborted) throw abortError();
     onProgress(i + 1, total);
   }
@@ -130,8 +139,6 @@ export async function analyzeGame(
     const mine = ply.color === myColor;
     const bestReplyUci = mine ? null : (after.lines[0]?.move ?? null);
     const winBefore = sideToMoveWin(before);
-    const winAfter =
-      after.terminal === 'checkmate' ? 100 : after.terminal === 'stalemate' || after.lines.length === 0 ? 50 : winPct(negate(after.lines[0].score));
     const bestLine = lineOf(ply.fenBefore, before.lines[0]);
     const replyLine = mine ? { uci: [], san: [] } : lineOf(ply.fenAfter, after.lines[0]);
     const opponentReplyUci = mine ? (after.lines[0]?.move ?? null) : null;
@@ -141,18 +148,18 @@ export async function analyzeGame(
       bestMoveUci,
       bestMoveSan: bestMoveUci ? toSan(ply.fenBefore, bestMoveUci) : null,
       winBefore,
-      winAfter,
+      winAfter: moverWinAfter(after),
       whiteWinAfter: whiteWin(ply.fenAfter, after),
-      opponentVerdict: mine ? null : verdictFor(grade),
+      opponentVerdict: mine ? null : after.terminal === 'checkmate' ? 'checkmate' : verdictFor(grade),
       bestReplyUci,
       bestReplySan: bestReplyUci ? toSan(ply.fenAfter, bestReplyUci) : null,
       bestLineUci: bestLine.uci,
       bestLineSan: bestLine.san,
       opponentReplyUci,
-      opponentReplySan: opponentReplyUci ? toSan(ply.fenAfter, opponentReplyUci) : null,
       bestReplyLineUci: replyLine.uci,
       bestReplyLineSan: replyLine.san,
       forcedMate: forcedMateOf(ply.fenAfter, after),
+      draw: after.terminal === 'repetition' || after.terminal === 'stalemate' ? after.terminal : null,
     };
   });
 
