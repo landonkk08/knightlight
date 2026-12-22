@@ -2,6 +2,16 @@ import type { ChessComGame } from './types';
 
 const BASE = 'https://api.chess.com/pub/player';
 
+/** The address if it is https on one of `hosts`, or null. What chess.com sends is still checked before it's used. */
+function safeUrl(value: unknown, hosts: string[]): URL | null {
+  if (typeof value !== 'string' || !URL.canParse(value)) return null;
+  const url = new URL(value);
+  return url.protocol === 'https:' && hosts.includes(url.host) ? url : null;
+}
+const isArchiveUrl = (value: unknown) => safeUrl(value, ['api.chess.com'])?.pathname.startsWith('/pub/player/') ?? false;
+/** A game's page on chess.com, or null when the address leads anywhere else. */
+export const gamePageUrl = (value: unknown): string | null => safeUrl(value, ['www.chess.com', 'chess.com'])?.href ?? null;
+
 export class UserNotFoundError extends Error {
   constructor(username: string) {
     super(`chess.com user not found: ${username}`);
@@ -41,7 +51,7 @@ export async function fetchArchives(username: string): Promise<string[]> {
   if (res.status === 404) throw new UserNotFoundError(name);
   if (!res.ok) throw new Error(`chess.com request failed (${res.status}): ${url}`);
   const body = (await res.json()) as { archives?: string[] };
-  return body.archives ?? [];
+  return (body.archives ?? []).filter(isArchiveUrl);
 }
 
 /** All games in one monthly archive. */

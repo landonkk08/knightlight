@@ -9,7 +9,7 @@ The owner wants a score like the one chess.com shows after a game: accuracy and 
 ## What it does
 
 - A **Game report** card fills the feedback box when a review opens, in place of "Start of game". Pressing ⏮ brings it back. It keeps the hint about stepping through the moves.
-- For each player, side by side: accuracy as a whole percent with a bar, and "Played like about 950".
+- For each player, side by side: accuracy as a whole percent with a bar, and "Played like about 1550".
 - One line says the rating is a rough estimate.
 - The grade counts move from the top summary into this card. The top summary keeps its one line on every screen, so phones get room back for the board.
 

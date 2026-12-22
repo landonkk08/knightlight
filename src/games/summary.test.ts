@@ -16,7 +16,7 @@ test('a win as White', () => {
     url: 'https://www.chess.com/game/live/1001',
     myColor: 'white',
     opponent: 'opponent123',
-    opponentRating: 760,
+    opponentRating: 1560,
     timeClass: 'blitz',
     timeControl: '300',
     result: 'win',
@@ -26,7 +26,7 @@ test('a win as White', () => {
 });
 
 test('a loss as Black', () => {
-  expect(toSummary(rapidLoss, 'TestUser')).toMatchObject({ myColor: 'black', opponent: 'knightrider', opponentRating: 801, result: 'loss' });
+  expect(toSummary(rapidLoss, 'TestUser')).toMatchObject({ myColor: 'black', opponent: 'knightrider', opponentRating: 1601, result: 'loss' });
 });
 
 test('repetition counts as a draw', () => {
@@ -87,4 +87,11 @@ test('a summary carries both players’ ratings', () => {
     expect(s.myRating).toBe(g[side].rating);
     expect(s.opponentRating).toBe(g[side === 'white' ? 'black' : 'white'].rating);
   }
+});
+
+test('only a real chess.com address is kept as the game link', () => {
+  const link = (url: string) => toSummary({ ...blitzWin, url }, 'TestUser')!.url;
+  expect(link('https://www.chess.com/game/live/1')).toBe('https://www.chess.com/game/live/1');
+  expect(link('https://chess.com/game/live/1')).toBe('https://chess.com/game/live/1');
+  for (const bad of ['javascript:alert(1)', 'http://www.chess.com/game/1', 'https://chess.com.evil.example/', 'https://evil.example/www.chess.com', '']) expect(link(bad)).toBeNull();
 });

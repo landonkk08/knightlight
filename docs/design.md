@@ -30,7 +30,7 @@ The first version is for the owner only. It should be built so other people coul
 - It asks for the owner's chess.com password or anything beyond a username.
 - It is hard to use on a phone.
 - It costs money to run in v1.
-- It buries a beginner in detail. The main feedback should be obvious at a glance.
+- It buries the reader in detail. The main feedback should be obvious at a glance.
 
 ## Constraints
 
@@ -154,7 +154,7 @@ When the current move is the opponent's, the feedback box describes how it affec
 
 ## Technical choices (approved by the owner)
 
-- **Code lives in a private GitHub repo.** Every commit and push is confirmed with the owner first.
+- **Code lives on GitHub.** Every commit and push is confirmed with the owner first.
 
 - **TypeScript + React, built with Vite.** It's a common, well-supported setup and makes adding later steps easy.
 - **chess.js** to read PGNs and handle legal moves.

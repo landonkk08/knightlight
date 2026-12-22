@@ -54,11 +54,11 @@ describe('retrying', () => {
     const fn = vi
       .fn()
       .mockRejectedValueOnce(new TypeError('Failed to fetch'))
-      .mockResolvedValueOnce({ ok: true, status: 200, json: () => Promise.resolve({ archives: ['x'] }) });
+      .mockResolvedValueOnce({ ok: true, status: 200, json: () => Promise.resolve({ archives: ['https://api.chess.com/pub/player/x/games/2026/12'] }) });
     vi.stubGlobal('fetch', fn);
     const p = fetchArchives('someone');
     await vi.advanceTimersByTimeAsync(1500);
-    await expect(p).resolves.toEqual(['x']);
+    await expect(p).resolves.toEqual(['https://api.chess.com/pub/player/x/games/2026/12']);
     expect(fn).toHaveBeenCalledTimes(2);
   });
 
@@ -89,4 +89,12 @@ describe('retrying', () => {
     await expect(fetchArchives('nobody')).rejects.toBeInstanceOf(UserNotFoundError);
     expect(fn).toHaveBeenCalledTimes(1);
   });
+});
+
+test('archive addresses anywhere but chess.com’s player API are ignored', async () => {
+  const good = 'https://api.chess.com/pub/player/someuser/games/2026/11';
+  mockFetch(200, {
+    archives: ['https://evil.example/x', 'http://api.chess.com/pub/player/a/games/2026/11', 'https://api.chess.com.evil.example/pub/player/a', 'https://api.chess.com/other', 'not a url', 7, good],
+  });
+  expect(await fetchArchives('someuser')).toEqual([good]);
 });

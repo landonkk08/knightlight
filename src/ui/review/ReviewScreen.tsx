@@ -92,9 +92,11 @@ export function ReviewScreen({ game, analysis, startFen, opening, onBack }: Prop
         <button className="button link" onClick={onBack}>
           ← Back to games
         </button>
-        <a className="muted small-link" href={game.url} target="_blank" rel="noreferrer">
-          Open on chess.com ↗
-        </a>
+        {game.url && (
+          <a className="muted small-link" href={game.url} target="_blank" rel="noreferrer">
+            Open on chess.com ↗
+          </a>
+        )}
       </div>
 
       <div className="review-grid">

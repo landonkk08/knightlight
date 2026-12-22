@@ -15,6 +15,12 @@ npm run dev
 
 Run the tests with `npm test`, and make a production build with `npm run build`.
 
+Every push to `main` tests, builds and publishes the site. To make sure nothing but `main` can be pushed by accident, turn on the check in `.githooks` once per copy of the repo:
+
+```
+git config core.hooksPath .githooks
+```
+
 ## Credits
 
 - [Stockfish.js](https://github.com/nmrugg/stockfish.js) 19.0.2, based on [Stockfish](https://github.com/official-stockfish/Stockfish), is licensed under GPL-3.0. It's installed from npm and served unmodified, with its license next to it.

@@ -1,10 +1,12 @@
+import { gamePageUrl } from '../chesscom/api';
 import type { ChessComGame } from '../chesscom/types';
 
 export type GameResult = 'win' | 'loss' | 'draw';
 
 export type GameSummary = {
   id: string;
-  url: string;
+  /** The game's page on chess.com, or null if the address wasn't one. */
+  url: string | null;
   pgn: string;
   myColor: 'white' | 'black';
   myRating: number;
@@ -36,7 +38,7 @@ export function toSummary(game: ChessComGame, username: string): GameSummary | n
   const theirs = game[myColor === 'white' ? 'black' : 'white'];
   return {
     id: game.url,
-    url: game.url,
+    url: gamePageUrl(game.url),
     pgn: game.pgn,
     myColor,
     myRating: mine.rating,

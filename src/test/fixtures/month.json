@@ -8,8 +8,8 @@
       "rated": true,
       "time_class": "blitz",
       "rules": "chess",
-      "white": { "rating": 742, "result": "win", "username": "TestUser" },
-      "black": { "rating": 760, "result": "checkmated", "username": "opponent123" }
+      "white": { "rating": 1542, "result": "win", "username": "TestUser" },
+      "black": { "rating": 1560, "result": "checkmated", "username": "opponent123" }
     },
     {
       "url": "https://www.chess.com/game/live/1002",
@@ -19,8 +19,8 @@
       "rated": true,
       "time_class": "rapid",
       "rules": "chess",
-      "white": { "rating": 801, "result": "win", "username": "knightrider" },
-      "black": { "rating": 745, "result": "resigned", "username": "TestUser" }
+      "white": { "rating": 1601, "result": "win", "username": "knightrider" },
+      "black": { "rating": 1545, "result": "resigned", "username": "TestUser" }
     },
     {
       "url": "https://www.chess.com/game/live/1003",
@@ -30,8 +30,8 @@
       "rated": true,
       "time_class": "blitz",
       "rules": "chess",
-      "white": { "rating": 744, "result": "repetition", "username": "TestUser" },
-      "black": { "rating": 730, "result": "repetition", "username": "drawish" }
+      "white": { "rating": 1544, "result": "repetition", "username": "TestUser" },
+      "black": { "rating": 1530, "result": "repetition", "username": "drawish" }
     },
     {
       "url": "https://www.chess.com/game/live/1004",
@@ -41,8 +41,8 @@
       "rated": false,
       "time_class": "blitz",
       "rules": "chess960",
-      "white": { "rating": 700, "result": "timeout", "username": "TestUser" },
-      "black": { "rating": 710, "result": "win", "username": "randomizer" }
+      "white": { "rating": 1500, "result": "timeout", "username": "TestUser" },
+      "black": { "rating": 1510, "result": "win", "username": "randomizer" }
     }
   ]
 }

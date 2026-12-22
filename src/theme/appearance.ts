@@ -24,7 +24,7 @@ export const THEMES: { value: ThemeChoice; label: string }[] = [
 function isAppearance(v: unknown): v is Appearance {
   if (!v || typeof v !== 'object') return false;
   const a = v as Record<string, unknown>;
-  return THEMES.some((t) => t.value === a.theme) && typeof a.accent === 'string' && a.accent in ACCENTS;
+  return THEMES.some((t) => t.value === a.theme) && typeof a.accent === 'string' && Object.hasOwn(ACCENTS, a.accent);
 }
 
 export function loadAppearance(): Appearance {

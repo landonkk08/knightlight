@@ -19,7 +19,7 @@
 - Grades (the owner's moves only): Brilliant, Great, Best, Excellent, Good, Inaccuracy, Mistake, Blunder, Missed win. Our own rules, not chess.com's.
 - The better move is shown in **blue**.
 - Only the single-threaded Stockfish build. No COOP/COEP headers are required.
-- Code lives in a **private** GitHub repo. **Ask the owner before every commit and every push** (owner's standing rule, unless they relax it at execution start).
+- Code lives on GitHub. **Ask the owner before every commit and every push** (owner's standing rule, unless they relax it at execution start).
 - Project root: the repo folder. All paths below are relative to it.
 
 ## Review Focus
@@ -32,7 +32,7 @@
 
 ---
 
-### Task 1: Project scaffold, engine files, private repo
+### Task 1: Project scaffold, engine files, repo
 
 **Files:**
 - Create: Vite react-ts scaffold (`package.json`, `index.html`, `vite.config.ts`, `tsconfig*.json`, `src/main.tsx`, `src/App.tsx`)
@@ -47,7 +47,7 @@
 - [ ] **Step 4:** `.gitignore`: add `node_modules`, `dist`, `public/engine/`, and `.superpowers/`.
 - [ ] **Step 5:** Write the failing smoke test `src/App.test.tsx`: `render(<App />)` shows a heading `Chess Review`. Run `npm test`. Expected: FAIL.
 - [ ] **Step 6:** Replace the scaffold's `App.tsx` with a minimal component rendering `<h1>Chess Review</h1>`. Run `npm test`. Expected: PASS. Run `npm run build`. Expected: succeeds, and `dist/engine/stockfish.wasm` exists.
-- [ ] **Step 7:** `git init`, then **ask the owner** before the first commit. Then **ask the owner** before creating the private repo (`gh repo create chess-review-app --private --source . --push`).
+- [ ] **Step 7:** `git init`, then **ask the owner** before the first commit. Then **ask the owner** before creating the GitHub repo.
 
 ---
 
@@ -319,4 +319,4 @@ Sacrifice rule: piece value p=1, n=3, b=3, r=5, q=9, k=∞. The moved piece (wor
 - [ ] **Step 3:** Implement.
 - [ ] **Step 4:** Run `npm test`. Expected: all PASS. Run `npm run build`. Expected: succeeds.
 - [ ] **Step 5: End-to-end check in the browser pane.** `npm run dev` (add a `.claude/launch.json` entry and use preview_start). Enter the username the owner provides (ask; don't guess), filter to Blitz, open a game, and wait for the analysis. Confirm: the dots appear on the owner's moves only, the board is oriented to the owner's color, → / ← work, the blue arrow shows on a mistake, and the clocks look right. Resize to 375×812 and confirm the stacked layout with no horizontal scroll. Screenshot both for the owner.
-- [ ] **Step 6:** Ask the owner, then commit. Ask the owner before pushing to the private repo.
+- [ ] **Step 6:** Ask the owner, then commit. Ask the owner before pushing.

@@ -7,7 +7,7 @@ import { ReviewScreen } from './ReviewScreen';
 
 const game = {
   id: 'g1', url: 'https://www.chess.com/game/live/1', pgn: '', myColor: 'white', opponent: 'opponent123',
-  myRating: 750, opponentRating: 760, timeClass: 'blitz', timeControl: '300', result: 'win', endTime: new Date(0),
+  myRating: 1550, opponentRating: 1560, timeClass: 'blitz', timeControl: '300', result: 'win', endTime: new Date(0),
 } satisfies GameSummary;
 
 // White is the player. 0 e4  1 e5  2 Nf3  3 Nc6  4 Bb5 are book; 5 h5 and 6 h4 are not.

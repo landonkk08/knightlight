@@ -4,7 +4,7 @@ import { reviewsOf } from '../../test/bookFixture';
 import { GameReport } from './GameReport';
 
 const game = {
-  id: 'g1', url: 'https://www.chess.com/game/live/1', pgn: '', myColor: 'white', myRating: 800, opponent: 'opponent123',
+  id: 'g1', url: 'https://www.chess.com/game/live/1', pgn: '', myColor: 'white', myRating: 1500, opponent: 'opponent123',
   opponentRating: 1200, timeClass: 'blitz', timeControl: '300', result: 'win', endTime: new Date(0),
 } satisfies GameSummary;
 const LONG = '1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7 6. Re1 b5 7. Bb3 d6 8. c3 O-O 9. h3 Nb8 10. d4 Nbd7 *';
@@ -21,7 +21,7 @@ test('both players get an accuracy with a matching bar, and a rating', () => {
   const me = within(region).getByRole('group', { name: 'You' });
   const them = within(region).getByRole('group', { name: 'opponent123' });
   expect(me).toHaveTextContent('100%');
-  expect(me).toHaveTextContent('Played like about 1200');
+  expect(me).toHaveTextContent('Played like about 1900');
   expect(them).toHaveTextContent('Played like about 1600');
   expect(bars).toEqual(['100%', '100%']);
   expect(region).toHaveTextContent('A rough estimate: one game says little about a rating.');

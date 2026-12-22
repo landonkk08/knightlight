@@ -18,8 +18,8 @@ const game: GameSummary = {
   pgn: PGN,
   myColor: 'black',
   opponent: 'opponent123',
-  myRating: 750,
-  opponentRating: 760,
+  myRating: 1550,
+  opponentRating: 1560,
   timeClass: 'blitz',
   timeControl: '300',
   result: 'loss',
@@ -292,4 +292,13 @@ test('checkmate and draws are named in the feedback', () => {
   expect(show({ grade: 'best' }, 3, mate)).toMatch(/Best ?Checkmate/);
   expect(show({ opponentVerdict: 'checkmate' }, 2)).toMatch(/Checkmate/);
   expect(show({ grade: 'missedWin', draw: 'repetition' }, 3)).toMatch(/third time/);
+});
+
+test('without a safe address there is no chess.com link', () => {
+  const show = (url: string | null) => render(<ReviewScreen game={{ ...game, url }} analysis={analysis} startFen={parsed.startFen} opening={null} onBack={vi.fn()} />);
+  const { unmount } = show('https://www.chess.com/game/live/1');
+  expect(screen.getByRole('link', { name: /Open on chess.com/ })).toHaveAttribute('href', 'https://www.chess.com/game/live/1');
+  unmount();
+  show(null);
+  expect(screen.queryByText(/Open on chess.com/)).toBeNull();
 });

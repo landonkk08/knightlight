@@ -1,0 +1,20 @@
+#!/bin/sh
+# Pushing main publishes the site, and the repo is public. This only lets main
+# go out, and stops it if it would bring along commits from local-only branches.
+# Turn it on in each copy of the repo with:  git config core.hooksPath .githooks
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+  if [ "$local_ref" != "refs/heads/main" ] || [ "$remote_ref" != "refs/heads/main" ]; then
+    echo "Push stopped: only main can be pushed (this was $local_ref to $remote_ref)."
+    exit 1
+  fi
+  for ref in $(git for-each-ref --format='%(refname)' refs/original refs/heads/knightlight); do
+    for commit in $(git rev-list "$ref" --not refs/remotes/origin/main); do
+      if git merge-base --is-ancestor "$commit" "$local_sha"; then
+        echo "Push stopped: main contains a local-only commit from $ref."
+        exit 1
+      fi
+    done
+  done
+done
+exit 0

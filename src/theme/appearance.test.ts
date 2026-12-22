@@ -72,3 +72,8 @@ test('system theme follows the device', () => {
   applyAppearance({ theme: 'system', accent: 'teal' }, false);
   expect(document.documentElement.dataset.theme).toBe('light');
 });
+
+test('a built-in object name is not an accent', () => {
+  localStorage.setItem(APPEARANCE_KEY, '{"theme":"light","accent":"toString"}');
+  expect(loadAppearance()).toEqual(DEFAULT_APPEARANCE);
+});

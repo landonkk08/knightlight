@@ -11,7 +11,7 @@ function reviews(mine: number[], theirs: number[]): MoveReview[] {
   return out;
 }
 const same = (n: number, loss: number) => Array.from({ length: n }, () => loss);
-const ratings = { myColor: 'white', myRating: 800, opponentRating: 1200 } as const;
+const ratings = { myColor: 'white', myRating: 1500, opponentRating: 1200 } as const;
 
 test('a move that loses nothing is 100% accurate, and more loss means less', () => {
   expect(moveAccuracy(0)).toBe(100);
@@ -33,14 +33,14 @@ test('playing Black swaps the two sides', () => {
 });
 
 test('normal accuracy for a level gives about that rating', () => {
-  // 71.9% is normal at 800: e^(-0.135 × 2.445) ≈ 0.719
-  expect(gameReport(reviews(same(20, 2.445), same(20, 0)), ratings).me.rating).toBe(800);
+  // 73.75% is normal at 1500: e^(-0.135 × 2.256) ≈ 0.7375
+  expect(gameReport(reviews(same(20, 2.256), same(20, 0)), ratings).me.rating).toBe(1500);
 });
 
 test('a better game raises the rating and a worse one lowers it, by 400 at most', () => {
-  expect(gameReport(reviews(same(20, 1.65), same(20, 0)), ratings).me.rating).toBe(900); // 80%: +8.1 points × 15
-  expect(gameReport(reviews(same(20, 0), same(20, 0)), ratings).me.rating).toBe(1200);
-  expect(gameReport(reviews(same(20, 40), same(20, 0)), ratings).me.rating).toBe(400);
+  expect(gameReport(reviews(same(20, 1.65), same(20, 0)), ratings).me.rating).toBe(1600); // 80%: +6.3 points × 15
+  expect(gameReport(reviews(same(20, 0), same(20, 0)), ratings).me.rating).toBe(1900);
+  expect(gameReport(reviews(same(20, 40), same(20, 0)), ratings).me.rating).toBe(1100);
 });
 
 test('the rating never goes below 100', () => {
@@ -51,7 +51,7 @@ test('short games leave out what would not mean much', () => {
   const four = gameReport(reviews(same(4, 0), same(5, 0)), ratings);
   expect(four.me).toEqual({ accuracy: null, rating: null });
   expect(four.opponent).toEqual({ accuracy: 100, rating: null });
-  expect(gameReport(reviews(same(10, 0), same(9, 0)), ratings)).toMatchObject({ me: { rating: 1200 }, opponent: { rating: null } });
+  expect(gameReport(reviews(same(10, 0), same(9, 0)), ratings)).toMatchObject({ me: { rating: 1900 }, opponent: { rating: null } });
   expect(gameReport([], ratings).me).toEqual({ accuracy: null, rating: null });
 });
 

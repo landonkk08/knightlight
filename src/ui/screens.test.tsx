@@ -67,7 +67,7 @@ describe('GameListScreen', () => {
     render(<List {...props} onOpen={vi.fn()} />);
     const rows = screen.getAllByRole('button', { name: /^vs / });
     expect(rows).toHaveLength(3);
-    expect(screen.getByRole('button', { name: /vs knightrider \(801\).*Rapid 10\|0.*Loss/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /vs knightrider \(1601\).*Rapid 10\|0.*Loss/ })).toBeInTheDocument();
   });
 
   test('the result filter hides other results', async () => {
