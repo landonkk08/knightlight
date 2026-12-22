@@ -2,7 +2,7 @@ import { Chessboard } from 'react-chessboard';
 import type { CSSProperties } from 'react';
 
 export const BLUE_ARROW = 'rgb(47,129,247)';
-const LAST_MOVE: CSSProperties = { background: 'color-mix(in srgb, var(--accent) 50%, transparent)' };
+const LAST_MOVE: CSSProperties = { background: 'color-mix(in srgb, var(--lit) 65%, transparent)' };
 const LIGHT_SQUARE: CSSProperties = { backgroundColor: 'var(--sq-light)' };
 const DARK_SQUARE: CSSProperties = { backgroundColor: 'var(--sq-dark)' };
 // Coordinates take the opposite square's color, like the library's default but in our palette.

@@ -167,8 +167,11 @@ export async function analyzeGame(
   return { reviews, whiteWinStart: whiteWin(game.startFen, evals[0]) };
 }
 
-export function countGrades(a: GameAnalysis): Record<Grade, number> {
+/** The player's moves per grade. Moves shown as "Book" can be left out, since they have no grade on screen. */
+export function countGrades(a: GameAnalysis, isBook: (index: number) => boolean = () => false): Record<Grade, number> {
   const counts = Object.fromEntries(ALL_GRADES.map((g) => [g, 0])) as Record<Grade, number>;
-  for (const r of a.reviews) if (r.grade) counts[r.grade]++;
+  a.reviews.forEach((r, i) => {
+    if (r.grade && !isBook(i)) counts[r.grade]++;
+  });
   return counts;
 }

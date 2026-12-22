@@ -6,6 +6,9 @@ import {
   BETTER_MATE,
   BETTER_PLAIN,
   BETTER_WITH_IDEA,
+  BOOK_NAMED,
+  BOOK_OPENERS_MINE,
+  BOOK_OPENERS_THEIRS,
   GRADE_OPENERS,
   IDEA_CLAUSES,
   MATE_COMING_OPENERS,
@@ -20,6 +23,7 @@ import {
   THEIR_MOVE_SENTENCES,
   TIPS,
   VERDICT_OPENERS,
+  theOpening,
 } from './phrases';
 
 /** At most this many lines of coach text per move (the tip comes on top). */
@@ -110,18 +114,26 @@ export function coachMyMove(input: {
   return { lines: assemble(opener, body, closing), tip };
 }
 
+/** "A known opening move.", plus the opening's name when this move reached a new one. */
+export function bookOpener(who: 'mine' | 'theirs', newName: string | null, seed: string): string {
+  const opener = pick(who === 'mine' ? BOOK_OPENERS_MINE : BOOK_OPENERS_THEIRS, `${seed}:open`);
+  return newName ? `${opener} ${pick(BOOK_NAMED, `${seed}:name`).replace('{opening}', () => theOpening(newName))}` : opener;
+}
+
 /** Coach text for one of the opponent's moves. */
 export function coachOpponentMove(input: {
   verdict: OpponentVerdict;
   facts: Fact[];
   reply: { san: string; facts: Fact[] } | null;
   seed: string;
+  /** Replaces the usual opener, for a book move. */
+  opener?: string;
 }): { lines: string[]; tip: null } {
   const { verdict, facts, reply, seed } = input;
   const mateComing = facts.some((f) => f.kind === 'forcedMate');
   const mateThreat = facts.some((f) => f.kind === 'threatensMate');
   const openers = verdict !== 'solid' ? VERDICT_OPENERS[verdict] : mateComing ? MATE_COMING_OPENERS : mateThreat ? MATE_THREAT_OPENERS : VERDICT_OPENERS.solid;
-  const opener = pick(openers, `${seed}:open`);
+  const opener = input.opener ?? pick(openers, `${seed}:open`);
   const body = sentences(THEIR_MOVE_SENTENCES as Table, facts, seed);
   // Against a forced mate the reply only delays it, so what else it does isn't worth praising.
   const closing = !reply

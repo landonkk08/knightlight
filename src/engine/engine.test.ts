@@ -94,10 +94,10 @@ test('with the game so far, the engine gets the moves instead of a bare position
 });
 
 test('loads the engine from under the site’s own address, not the domain root', async () => {
-  vi.stubEnv('BASE_URL', '/chess-review-app/');
+  vi.stubEnv('BASE_URL', '/knightlight/');
   installFakeWorker('normal');
   const engine = await createStockfish();
-  expect(workers[0].url).toBe('/chess-review-app/engine/stockfish.js');
+  expect(workers[0].url).toBe('/knightlight/engine/stockfish.js');
   engine.terminate();
   vi.unstubAllEnvs();
 });

@@ -1,5 +1,6 @@
 import { Chess } from 'chess.js';
 import { analyzeGame, countGrades, verdictFor } from './analyzeGame';
+import { reviewsOf } from '../test/bookFixture';
 import { parseGame } from '../game/parseGame';
 import type { Engine } from '../engine/engine';
 import type { PositionEval } from './types';
@@ -242,4 +243,11 @@ describe('draws', () => {
     expect(engine.histories[0]).toEqual({ startFen: game.startFen, moves: [] });
     expect(engine.histories[3]).toEqual({ startFen: game.startFen, moves: ['e2e4', 'e7e5', 'g1f3'] });
   });
+});
+
+test('countGrades can leave out book moves', () => {
+  const { reviews } = reviewsOf('1. e4 e5 2. Nf3 Nc6 3. Bb5 *', 'w', { 4: { grade: 'good' } });
+  const a = { reviews, whiteWinStart: 50 };
+  expect(countGrades(a)).toMatchObject({ best: 2, good: 1 });
+  expect(countGrades(a, (i) => i === 0)).toMatchObject({ best: 1, good: 1 });
 });

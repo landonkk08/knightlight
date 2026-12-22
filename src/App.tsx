@@ -8,6 +8,7 @@ import { TopBar } from './ui/TopBar';
 import { NO_FILTERS, type GameSummary } from './games/summary';
 import type { GameAnalysis } from './analysis/analyzeGame';
 import type { ParsedGame } from './game/parseGame';
+import type { OpeningView } from './openings/openingView';
 
 const NOT_FOUND = "We couldn't find that chess.com username.";
 const NETWORK = "Couldn't reach chess.com. Check your connection and try again.";
@@ -15,7 +16,7 @@ const NETWORK = "Couldn't reach chess.com. Check your connection and try again."
 type View =
   | { name: 'list' }
   | { name: 'analyzing'; game: GameSummary }
-  | { name: 'review'; game: GameSummary; parsed: ParsedGame; analysis: GameAnalysis };
+  | { name: 'review'; game: GameSummary; parsed: ParsedGame; analysis: GameAnalysis; opening: OpeningView | null };
 
 /** Everything for one username. Stays mounted so the game list isn't reloaded after a review. */
 function Session({ username, onChangeUser, onNotFound }: { username: string; onChangeUser: () => void; onNotFound: () => void }) {
@@ -49,7 +50,7 @@ function Session({ username, onChangeUser, onNotFound }: { username: string; onC
         <AnalyzingScreen
           game={view.game}
           onCancel={() => setView({ name: 'list' })}
-          onDone={({ parsed, analysis }) => setView({ name: 'review', game: view.game, parsed, analysis })}
+          onDone={(done) => setView({ name: 'review', game: view.game, ...done })}
         />
       );
     }
@@ -59,6 +60,7 @@ function Session({ username, onChangeUser, onNotFound }: { username: string; onC
           game={view.game}
           analysis={view.analysis}
           startFen={view.parsed.startFen}
+          opening={view.opening}
           onBack={() => setView({ name: 'list' })}
         />
       );

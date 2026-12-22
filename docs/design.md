@@ -1,5 +1,7 @@
 # Chess Review App: Design (v1)
 
+> **Updated 2026-12-22:** the app is now called Knightlight, with a new look, opening names and book moves. See `docs/superpowers/specs/2026-12-22-knightlight-design.md`; where the two differ, that one wins.
+
 Date: 2026-12-19 · Status: questions answered, waiting for final approval
 
 ## Why

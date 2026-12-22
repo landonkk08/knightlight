@@ -7,6 +7,7 @@ export type GameSummary = {
   url: string;
   pgn: string;
   myColor: 'white' | 'black';
+  myRating: number;
   opponent: string;
   opponentRating: number;
   timeClass: ChessComGame['time_class'];
@@ -38,6 +39,7 @@ export function toSummary(game: ChessComGame, username: string): GameSummary | n
     url: game.url,
     pgn: game.pgn,
     myColor,
+    myRating: mine.rating,
     opponent: theirs.username,
     opponentRating: theirs.rating,
     timeClass: game.time_class,

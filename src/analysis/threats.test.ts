@@ -101,6 +101,11 @@ test('a piece that can run to safety is not trapped', () => {
   expect(kinds('5k2/7B/8/8/8/8/8/4K3 b - - 0 1', 'Kg7')).toEqual(['underAttack']);
 });
 
+test('a piece is not trapped when its attacker can be taken', () => {
+  // A knight trade on c3 hits the boxed-in queen, but either pawn just takes the knight.
+  expect(kinds('rnbqkb1r/pp1ppppp/8/2pnP3/8/2N2N2/PPPP1PPP/R1BQKB1R b KQkq - 3 4', 'Nxc3')).not.toContain('trapped');
+});
+
 test('a forced mate the engine sees comes first', () => {
   const ply = plyFrom('4k3/8/5n2/8/4P3/8/8/4K3 w - - 0 1', 'e5');
   expect(opponentFacts(ply, { winner: 'w', inMoves: 3 })[0]).toEqual({ kind: 'forcedMate', inMoves: 3 });

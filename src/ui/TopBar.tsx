@@ -1,13 +1,14 @@
 import { AppearanceMenu } from './AppearanceMenu';
+import { Logo } from './Logo';
 
 /** Slim bar on every screen: logo, name, where you are, and the appearance menu. */
 export function TopBar({ crumbs, onHome }: { crumbs: string[]; onHome?: () => void }) {
   const brand = (
     <>
-      <span className="mark" aria-hidden="true">
-        ♞
+      <span className="mark">
+        <Logo size={28} />
       </span>
-      <span className="brand-name">Chess Review</span>
+      <span className="brand-name">Knightlight</span>
     </>
   );
   return (

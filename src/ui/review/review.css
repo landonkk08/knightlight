@@ -12,12 +12,19 @@
   grid-template-columns: minmax(0, 1fr);
   grid-template-areas:
     'summary'
+    'opening'
     'board'
     'nav'
     'feedback'
     'moves';
 }
-.review-summary { grid-area: summary; }
+.review-summary { grid-area: summary; position: relative; z-index: 1; } /* above the board's glow */
+.review-opening { grid-area: opening; min-width: 0; position: relative; z-index: 1; }
+.opening-line {
+  margin: 0; font-size: 0.9rem; line-height: 20px; color: var(--text-body);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.opening-eco { font-family: var(--font-mono); font-size: 0.85rem; color: var(--accent-text); }
 /* The board and eval bar sit in a row; the bar takes the board's height. */
 .review-board { grid-area: board; display: flex; gap: 8px; align-items: stretch; padding: 0 6px 6px 0; }
 .review-nav { grid-area: nav; display: flex; gap: 6px; justify-content: center; }
@@ -28,7 +35,7 @@
 @media (max-width: 767.98px) {
   /* Leave room under the board for the buttons and the top of the feedback; never below 260px (or the screen's width). */
   .review-board { justify-content: center; }
-  .board { max-width: max(260px, calc(100svh - 360px)); }
+  .board { max-width: max(260px, calc(100svh - 365px)); }
   /* The moves are one sideways strip; MoveList keeps the current one in view. */
   .review-moves { overflow-x: auto; padding: 6px 10px; }
   .review-moves .move-list { display: flex; gap: 10px; width: max-content; }
@@ -40,8 +47,9 @@
 @media (min-width: 768px) {
   .review-grid {
     grid-template-columns: minmax(0, 1.25fr) minmax(280px, 1fr);
-    grid-template-rows: auto auto 1fr auto;
+    grid-template-rows: auto auto auto 1fr auto;
     grid-template-areas:
+      'opening summary'
       'board summary'
       'board feedback'
       'board moves'
@@ -59,23 +67,25 @@
   flex: 1 1 0; min-width: 0; align-self: flex-start;
   aspect-ratio: 1 / 1; height: auto;
   border-radius: var(--r-board); overflow: hidden;
-  box-shadow: 6px 6px 0 color-mix(in srgb, var(--accent) 22%, transparent);
+  box-shadow: 6px 6px 0 color-mix(in srgb, var(--accent) 22%, transparent), 0 0 110px 12px var(--glow-soft);
 }
 
 .evalbar {
-  width: 14px; flex: none; position: relative; border-radius: var(--r-board); overflow: hidden;
+  width: 26px; flex: none; position: relative; border-radius: var(--r-board); overflow: hidden;
   background: #121022; border: 1px solid var(--line-strong); display: flex;
 }
 .evalbar.white { flex-direction: column-reverse; } /* White at the bottom when the player is White */
 .evalbar.black { flex-direction: column; }
 .evalbar-white { background: #F4F2FB; width: 100%; transition: height 200ms var(--ease); }
-.evalbar-text {
-  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(-90deg);
-  font-family: var(--font-mono); font-size: 9px; color: #888; mix-blend-mode: difference; white-space: nowrap;
-}
+.evalbar-text { position: absolute; left: 0; right: 0; text-align: center; font-family: var(--font-mono); font-size: 11px; line-height: 20px; }
+/* White's part is at the bottom when the player is White, and at the top when the player is Black. */
+.evalbar.white .on-white, .evalbar.black .on-dark { bottom: 2px; }
+.evalbar.white .on-dark, .evalbar.black .on-white { top: 2px; }
+.evalbar-text.on-white { color: #14122a; }
+.evalbar-text.on-dark { color: #eceaf6; }
 @media (prefers-reduced-motion: reduce) { .evalbar-white { transition: none; } }
 
-.summary-line { margin: 0 0 8px; color: var(--text); }
+.summary-line { margin: 0; color: var(--text); }
 .grade-counts { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 0.85rem; }
 .grade-counts li { display: flex; align-items: center; gap: 5px; }
 .count { border-radius: var(--r-sm); padding: 0 6px; font-weight: 700; font-size: 0.8rem; }
@@ -92,7 +102,20 @@
 .move { border: none; background: none; color: var(--text-body); cursor: pointer; display: flex; align-items: center; gap: 6px; min-height: 32px; }
 .move:hover { background: var(--hover); }
 .move.current { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--text); font-weight: 600; }
+.book-mark { flex: none; }
 .dot { display: inline-block; width: 8px; height: 8px; border-radius: 2px; flex: none; }
+
+/* Game report */
+.report-players { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-bottom: 10px; }
+.report-player p { margin: 0; }
+.report-name { font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.accuracy b { font-size: 1.6rem; color: var(--text); }
+.mine .accuracy b { color: var(--accent-text); }
+.accuracy-bar { height: 8px; margin: 2px 0 8px; background: var(--line); border-radius: var(--r-board); overflow: hidden; }
+.accuracy-fill { height: 100%; background: var(--muted); }
+.mine .accuracy-fill { background: var(--accent-text); }
+.played-like b { color: var(--text); white-space: nowrap; }
+.feedback .grade-counts { border-top: 1px solid var(--line); padding-top: 10px; margin-bottom: 10px; }
 
 /* Coach text */
 .coach { color: var(--text-body); font-size: 0.98rem; line-height: 1.6; }

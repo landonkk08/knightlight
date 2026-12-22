@@ -3,10 +3,13 @@ import type { Fact } from '../analysis/facts';
 import { NO_BETTER_MOVE } from '../analysis/types';
 import { ideaFacts, myMoveFacts } from '../analysis/explain';
 import { opponentFacts } from '../analysis/threats';
-import { coachMyMove, coachOpponentMove } from './coach';
+import type { OpeningMove } from '../openings/openingView';
+import { bookOpener, coachMyMove, coachOpponentMove } from './coach';
 
 /** Everything the coach says about one reviewed move. The same seed always gives the same words. */
-export function coachReview(review: MoveReview, seed: string): { lines: string[]; tip: string | null } | null {
+export function coachReview(review: MoveReview, seed: string, opening?: OpeningMove): { lines: string[]; tip: string | null } | null {
+  const newName = opening?.changed ? (opening.name?.name ?? null) : null;
+  if (opening?.isBook && review.grade) return { lines: [bookOpener('mine', newName, seed)], tip: null };
   // A draw ends the game, so threats left on the board no longer matter.
   const draw: Fact[] | null = review.draw ? [{ kind: 'draw', how: review.draw }] : null;
   if (review.grade) {
@@ -21,5 +24,6 @@ export function coachReview(review: MoveReview, seed: string): { lines: string[]
     facts: draw ?? opponentFacts(review.ply, review.forcedMate, review.bestReplyUci),
     reply: review.bestReplyUci ? ideaFacts(review.ply.fenAfter, review.bestReplyUci) : null,
     seed,
+    opener: opening?.isBook ? bookOpener('theirs', newName, seed) : undefined,
   });
 }

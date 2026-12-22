@@ -11,7 +11,8 @@ export function EvalBar({ whiteWin, orientation }: { whiteWin: number; orientati
       aria-valuenow={white}
     >
       <div className="evalbar-white" style={{ height: `${white}%` }} />
-      <span className="evalbar-text">{white}%</span>
+      {/* The number sits in the larger part, so it always has room and contrast. */}
+      <span className={`evalbar-text ${white >= 50 ? 'on-white' : 'on-dark'}`}>{white}</span>
     </div>
   );
 }

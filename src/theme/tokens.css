@@ -33,9 +33,15 @@
   --sq-light: #C9C3E6;
   --sq-dark: #5B5391;
 
-  --accent: #2DD4BF;
-  --accent-ink: #02221E;
-  --accent-text: #2DD4BF;
+  /* The squares of the last move: lantern amber, whichever accent is chosen. */
+  --lit: #FFC24B;
+  /* Lantern light behind the logo and the board. */
+  --glow: color-mix(in srgb, var(--accent) 20%, transparent);
+  --glow-soft: color-mix(in srgb, var(--accent) 12%, transparent);
+
+  --accent: #FFC24B;
+  --accent-ink: #241700;
+  --accent-text: #FFC24B;
 
   --font-sans: 'Sora Variable', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, Consolas, monospace;
@@ -64,6 +70,9 @@
   --texture: rgba(20, 18, 42, 0.03);
   --sq-light: #E4E0F5;
   --sq-dark: #7E76B5;
+  --glow: color-mix(in srgb, var(--accent) 38%, transparent);
+  --glow-soft: color-mix(in srgb, var(--accent) 20%, transparent);
+  --accent-text: #8F5A00;
   --shadow: 0 14px 36px -20px rgba(40, 30, 90, 0.3);
   color-scheme: light;
 }

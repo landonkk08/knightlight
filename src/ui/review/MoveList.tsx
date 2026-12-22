@@ -1,10 +1,20 @@
 import { useEffect, useRef } from 'react';
 import type { MoveReview } from '../../analysis/analyzeGame';
-import { GRADE_INFO } from '../grades';
+import type { OpeningView } from '../../openings/openingView';
+import { BOOK_INFO, GRADE_INFO } from '../grades';
 
-type Props = { reviews: MoveReview[]; current: number; onSelect: (index: number) => void };
+type Props = { reviews: MoveReview[]; opening?: OpeningView | null; current: number; onSelect: (index: number) => void };
 
-export function MoveList({ reviews, current, onSelect }: Props) {
+/** A small open book, so book moves differ from the grade dots by shape and not only by color. */
+function BookMark() {
+  return (
+    <svg className="book-mark" viewBox="0 0 12 10" width="12" height="10" fill={BOOK_INFO.color} aria-hidden="true">
+      <path d="M0 1C2 0 4 0 5.5 1.5V9.5C4 8 2 8 0 9Z M12 1C10 0 8 0 6.5 1.5V9.5C8 8 10 8 12 9Z" />
+    </svg>
+  );
+}
+
+export function MoveList({ reviews, opening, current, onSelect }: Props) {
   const listRef = useRef<HTMLOListElement>(null);
   const currentRef = useRef<HTMLButtonElement>(null);
   // Keep the current move in view by scrolling the list's own box, never the page.
@@ -36,7 +46,8 @@ export function MoveList({ reviews, current, onSelect }: Props) {
   const cell = (i: number | undefined) => {
     if (i === undefined) return <span className="move-cell" />;
     const r = reviews[i];
-    const info = r.grade ? GRADE_INFO[r.grade] : null;
+    const isBook = opening?.[i]?.isBook ?? false;
+    const info = isBook ? BOOK_INFO : r.grade ? GRADE_INFO[r.grade] : null;
     return (
       <button
         ref={i === current ? currentRef : undefined}
@@ -46,7 +57,8 @@ export function MoveList({ reviews, current, onSelect }: Props) {
         onClick={() => onSelect(i)}
       >
         {r.ply.san}
-        {info && <i className="dot" style={{ background: info.color }} aria-hidden="true" />}
+        {isBook && <BookMark />}
+        {info && !isBook && <i className="dot" style={{ background: info.color }} aria-hidden="true" />}
       </button>
     );
   };

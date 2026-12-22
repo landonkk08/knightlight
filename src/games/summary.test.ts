@@ -78,3 +78,13 @@ test('sortNewestFirst orders by end time, newest first, without mutating the inp
   expect(out.map((g) => g.opponent)).toEqual(['knightrider', 'opponent123', 'drawish']);
   expect(input.map((g) => g.opponent)).toEqual(['opponent123', 'knightrider', 'drawish']);
 });
+
+test('a summary carries both players’ ratings', () => {
+  const g = month.games[0] as ChessComGame;
+  for (const side of ['white', 'black'] as const) {
+    const s = toSummary(g, g[side].username);
+    if (!s) continue;
+    expect(s.myRating).toBe(g[side].rating);
+    expect(s.opponentRating).toBe(g[side === 'white' ? 'black' : 'white'].rating);
+  }
+});

@@ -18,6 +18,7 @@ const game: GameSummary = {
   pgn: PGN,
   myColor: 'black',
   opponent: 'opponent123',
+  myRating: 750,
   opponentRating: 760,
   timeClass: 'blitz',
   timeControl: '300',
@@ -77,16 +78,18 @@ const analysis: GameAnalysis = {
   ],
 };
 
+const report = () => screen.getByRole('region', { name: 'Game report' });
+
 function setup() {
   const onBack = vi.fn();
-  render(<ReviewScreen game={game} analysis={analysis} startFen={parsed.startFen} onBack={onBack} />);
+  render(<ReviewScreen game={game} analysis={analysis} startFen={parsed.startFen} opening={null} onBack={onBack} />);
   const feedback = () => screen.getByRole('region', { name: 'Move feedback' });
   return { onBack, feedback };
 }
 
-test('starts at the start of the game', () => {
-  const { feedback } = setup();
-  expect(feedback()).toHaveTextContent('Start of game');
+test('starts with the game report', () => {
+  setup();
+  expect(report()).toBeInTheDocument();
 });
 
 test('stepping forward to a mistake shows the grade, the better move and the time', async () => {
@@ -133,11 +136,11 @@ test('Start and End buttons jump', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'End' }));
   expect(feedback()).toHaveTextContent('3… Nf6');
   await userEvent.click(screen.getByRole('button', { name: 'Start' }));
-  expect(feedback()).toHaveTextContent('Start of game');
+  expect(report()).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'Next move' }));
   expect(feedback()).toHaveTextContent('1. e4');
   await userEvent.click(screen.getByRole('button', { name: 'Previous move' }));
-  expect(feedback()).toHaveTextContent('Start of game');
+  expect(report()).toBeInTheDocument();
 });
 
 test('clicking a move in the list jumps to it', async () => {
@@ -156,14 +159,17 @@ test('only the player’s moves have grade dots, in the grade’s color', () => 
   expect(dot.style.background).toBe(hexToRgb(GRADE_INFO.mistake.color));
 });
 
-test('the summary counts each grade', () => {
+test('the summary line stays while the grade counts are in the report', async () => {
   setup();
   const summary = screen.getByRole('region', { name: 'Game summary' });
   expect(summary).toHaveTextContent('vs opponent123');
   expect(summary).toHaveTextContent('Blitz 5|0');
   expect(summary).toHaveTextContent('Loss');
-  expect(within(summary).getByText('Mistake').parentElement).toHaveTextContent('1');
-  expect(within(summary).getByText('Best').parentElement).toHaveTextContent('2');
+  expect(within(report()).getByText('Mistake').parentElement).toHaveTextContent('1');
+  expect(within(report()).getByText('Best').parentElement).toHaveTextContent('2');
+  await userEvent.click(screen.getByRole('button', { name: 'Next move' }));
+  expect(screen.getByRole('region', { name: 'Game summary' })).toHaveTextContent('vs opponent123');
+  expect(screen.queryByRole('region', { name: 'Game report' })).toBeNull();
 });
 
 test('the back button leaves the review', async () => {
@@ -265,18 +271,18 @@ test('"Show best reply" comes back from the engine line with the arrow on', asyn
 });
 
 test('Alt, Ctrl and Cmd with an arrow are left to the browser', () => {
-  const { feedback } = setup();
+  setup();
   for (const mod of ['altKey', 'ctrlKey', 'metaKey']) {
     // fireEvent returns false when the page cancelled the key.
     expect(fireEvent.keyDown(window, { key: 'ArrowRight', [mod]: true })).toBe(true);
   }
-  expect(feedback()).toHaveTextContent('Start of game');
+  expect(report()).toBeInTheDocument();
 });
 
 test('checkmate and draws are named in the feedback', () => {
   const show = (extra: Partial<MoveReview>, i: number, plies = parsed.plies) => {
     const r = { ...review(i, extra), ply: plies[i] };
-    const { unmount } = render(<ReviewScreen game={game} analysis={{ whiteWinStart: 50, reviews: [r] }} startFen={parsed.startFen} onBack={vi.fn()} />);
+    const { unmount } = render(<ReviewScreen game={game} analysis={{ whiteWinStart: 50, reviews: [r] }} startFen={parsed.startFen} opening={null} onBack={vi.fn()} />);
     fireEvent.keyDown(window, { key: 'ArrowRight' });
     const text = screen.getByRole('region', { name: 'Move feedback' }).textContent;
     unmount();

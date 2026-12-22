@@ -253,7 +253,7 @@ describe('Appearance menu', () => {
 
   test('the top bar shows the name and where you are', () => {
     render(<TopBar crumbs={['magnus', 'vs hikaru']} />);
-    expect(screen.getByText('Chess Review')).toBeInTheDocument();
+    expect(screen.getByText('Knightlight')).toBeInTheDocument();
     expect(screen.getByText('vs hikaru')).toBeInTheDocument();
   });
 });

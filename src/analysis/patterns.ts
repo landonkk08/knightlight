@@ -118,10 +118,20 @@ export function discoveredAttack(ply: Ply): { attacker: PieceRef; target: PieceR
 /**
  * `owner`'s pieces (knight or better, not the king) that are in danger and have no safe square:
  * every move lands somewhere it is still in danger, and no capture wins back as much.
+ * A piece another one can rescue isn't trapped: by safely taking the attacker, blocking it or protecting the piece.
  * `chess` must have `owner` to move. In check nothing counts: few moves are legal, but only for now.
  */
 export function findTrapped(chess: Chess, owner: Color): PieceRef[] {
   if (chess.turn() !== owner || chess.inCheck()) return [];
+  const moves = chess.moves({ verbose: true });
+  const canBeRescued = (p: PieceRef) =>
+    moves.some((m) => {
+      if (m.from === p.square) return false;
+      chess.move(m);
+      const rescued = !isInDanger(chess, p.square, owner) && ((m.captured && value(m.captured) >= value(m.piece)) || !isInDanger(chess, m.to, owner));
+      chess.undo();
+      return rescued;
+    });
   return piecesOf(chess, owner).filter((p) => {
     if (p.type === 'k' || p.type === 'p' || !isInDanger(chess, p.square, owner)) return false;
     return chess.moves({ square: p.square, verbose: true }).every((m: Move) => {
@@ -130,7 +140,7 @@ export function findTrapped(chess: Chess, owner: Color): PieceRef[] {
       const stillInDanger = isInDanger(chess, m.to, owner);
       chess.undo();
       return stillInDanger;
-    });
+    }) && !canBeRescued(p);
   });
 }
 

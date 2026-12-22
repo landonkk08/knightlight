@@ -1,7 +1,8 @@
 import { render, screen, waitFor, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Chess } from 'chess.js';
-import { AnalyzingScreen } from './AnalyzingScreen';
+import { AnalyzingScreen, BOOK_WAIT_MS } from './AnalyzingScreen';
+import { realBook } from '../test/bookFixture';
 import App from '../App';
 import type { Engine } from '../engine/engine';
 import type { PositionEval } from '../analysis/types';
@@ -29,6 +30,7 @@ const game: GameSummary = {
   pgn: '1. e4 e5 2. Nf3 Nc6 *',
   myColor: 'white',
   opponent: 'opp',
+  myRating: 720,
   opponentRating: 700,
   timeClass: 'blitz',
   timeControl: '300',
@@ -113,6 +115,52 @@ test('AnalyzingScreen: a game that can’t be read says so and never starts the 
   expect(factory).not.toHaveBeenCalled();
 });
 
+describe('AnalyzingScreen: openings', () => {
+  afterEach(() => vi.useRealTimers());
+  const never = () => new Promise<null>(() => {});
+
+  test('hands back the opening for every half-move', async () => {
+    const onDone = vi.fn();
+    render(<AnalyzingScreen game={game} onDone={onDone} onCancel={vi.fn()} engineFactory={async () => fakeEngine()} bookLoader={async () => realBook} />);
+    await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
+    const { opening } = onDone.mock.calls[0][0];
+    expect(opening).toHaveLength(4);
+    expect(opening[0].name.name).toBe("King's Pawn Game");
+  });
+
+  test('without the opening list the review still opens', async () => {
+    const onDone = vi.fn();
+    render(<AnalyzingScreen game={game} onDone={onDone} onCancel={vi.fn()} engineFactory={async () => fakeEngine()} bookLoader={async () => null} />);
+    await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
+    expect(onDone.mock.calls[0][0].opening).toBeNull();
+    expect(onDone.mock.calls[0][0].analysis.reviews).toHaveLength(4);
+  });
+
+  test('a list that never arrives holds the review up for 3 seconds at most', async () => {
+    vi.useFakeTimers();
+    const engine = fakeEngine();
+    const onDone = vi.fn();
+    render(<AnalyzingScreen game={game} onDone={onDone} onCancel={vi.fn()} engineFactory={async () => engine} bookLoader={never} />);
+    await act(() => vi.advanceTimersByTimeAsync(BOOK_WAIT_MS - 1));
+    expect(engine.terminate).toHaveBeenCalledTimes(1);
+    expect(onDone).not.toHaveBeenCalled();
+    await act(() => vi.advanceTimersByTimeAsync(1));
+    expect(BOOK_WAIT_MS).toBe(3000);
+    expect(onDone).toHaveBeenCalledTimes(1);
+    expect(onDone.mock.calls[0][0].opening).toBeNull();
+  });
+
+  test('leaving while the list loads never opens the review', async () => {
+    vi.useFakeTimers();
+    const onDone = vi.fn();
+    const { unmount } = render(<AnalyzingScreen game={game} onDone={onDone} onCancel={vi.fn()} engineFactory={async () => fakeEngine()} bookLoader={never} />);
+    await act(() => vi.advanceTimersByTimeAsync(100));
+    unmount();
+    await vi.advanceTimersByTimeAsync(BOOK_WAIT_MS * 2);
+    expect(onDone).not.toHaveBeenCalled();
+  });
+});
+
 describe('App', () => {
   afterEach(() => vi.unstubAllGlobals());
 
@@ -193,7 +241,9 @@ describe('coming back from a review', () => {
     scrollTo.mockClear();
     await userEvent.click(screen.getByRole('button', { name: /^vs / }));
     expect(scrollTo).toHaveBeenLastCalledWith(0, 0);
-    await userEvent.click(await screen.findByRole('button', { name: '← Back to games' }));
+    await screen.findByRole('button', { name: '← Back to games' });
+    expect(screen.getByText('Starting position')).toBeInTheDocument(); // the opening line made it here
+    await userEvent.click(screen.getByRole('button', { name: '← Back to games' }));
     expect(screen.getByLabelText('Result')).toHaveValue('loss');
     expect(screen.getAllByRole('button', { name: /^vs / })).toHaveLength(1);
     expect(scrollTo).toHaveBeenLastCalledWith(0, 740);

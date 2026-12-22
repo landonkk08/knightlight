@@ -18,6 +18,9 @@ export const GRADE_INFO: Record<Grade, Badge> = {
   missedWin: { label: 'Missed win', color: '#8250df', ink: LIGHT_INK },
 };
 
+/** Known opening moves, for either player. */
+export const BOOK_INFO: Badge = { label: 'Book', color: '#c9a27e', ink: DARK_INK };
+
 export const VERDICT_INFO: Record<OpponentVerdict, Badge> = {
   strong: { label: 'Strong move by your opponent', color: '#cf222e', ink: LIGHT_INK },
   solid: { label: 'Solid move, little change', color: '#656d76', ink: LIGHT_INK },

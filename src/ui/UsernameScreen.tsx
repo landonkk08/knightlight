@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { Logo } from './Logo';
 
 export function UsernameScreen({ onSubmit, error }: { onSubmit: (username: string) => void; error?: string }) {
   const [value, setValue] = useState('');
@@ -10,9 +11,12 @@ export function UsernameScreen({ onSubmit, error }: { onSubmit: (username: strin
   }
 
   return (
-    <main className="screen narrow">
-      <h1>Chess Review</h1>
-      <p className="muted">Review your chess.com games move by move.</p>
+    <main className="screen narrow start">
+      <div className="hero">
+        <Logo size={112} />
+        <h1>Knightlight</h1>
+        <p className="muted">Shine a light on your chess games.</p>
+      </div>
       <form className="stack" onSubmit={submit}>
         <label htmlFor="username">chess.com username</label>
         <input

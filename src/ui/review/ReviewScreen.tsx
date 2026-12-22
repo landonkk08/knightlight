@@ -5,15 +5,18 @@ import { Board } from './Board';
 import { EvalBar } from './EvalBar';
 import { MoveList } from './MoveList';
 import { FeedbackBox } from './FeedbackBox';
+import { GameReport } from './GameReport';
 import { GameSummaryBar } from './GameSummaryBar';
+import { OpeningLine } from './OpeningLine';
 import { fenAfterLine } from '../../analysis/line';
+import type { OpeningView } from '../../openings/openingView';
 import './review.css';
 
-type Props = { game: GameSummary; analysis: GameAnalysis; startFen: string; onBack: () => void };
+type Props = { game: GameSummary; analysis: GameAnalysis; startFen: string; opening: OpeningView | null; onBack: () => void };
 
 const uciSquares = (uci: string) => ({ from: uci.slice(0, 2), to: uci.slice(2, 4) });
 
-export function ReviewScreen({ game, analysis, startFen, onBack }: Props) {
+export function ReviewScreen({ game, analysis, startFen, opening, onBack }: Props) {
   const { reviews } = analysis;
   const last = reviews.length - 1;
   const [current, setCurrent] = useState(-1);
@@ -96,8 +99,14 @@ export function ReviewScreen({ game, analysis, startFen, onBack }: Props) {
 
       <div className="review-grid">
         <div className="review-summary">
-          <GameSummaryBar game={game} analysis={analysis} />
+          <GameSummaryBar game={game} />
         </div>
+
+        {opening && (
+          <div className="review-opening">
+            <OpeningLine name={opening[current]?.name ?? null} />
+          </div>
+        )}
 
         <div className="review-board">
           <EvalBar whiteWin={whiteWin} orientation={game.myColor} />
@@ -120,22 +129,27 @@ export function ReviewScreen({ game, analysis, startFen, onBack }: Props) {
         </div>
 
         <div className="review-feedback">
-          <FeedbackBox
-            review={review}
-            mine={mine}
-            seed={`${game.id}:${current}`}
-            showArrow={showArrow}
-            onToggleArrow={() => {
-              setLineView(null);
-              setArrowOverride({ at: current, on: !showArrow });
-            }}
-            lineStep={lineStep}
-            onLineStep={(step) => setLineView({ at: current, step })}
-          />
+          {review ? (
+            <FeedbackBox
+              review={review}
+              mine={mine}
+              opening={opening?.[current]}
+              seed={`${game.id}:${current}`}
+              showArrow={showArrow}
+              onToggleArrow={() => {
+                setLineView(null);
+                setArrowOverride({ at: current, on: !showArrow });
+              }}
+              lineStep={lineStep}
+              onLineStep={(step) => setLineView({ at: current, step })}
+            />
+          ) : (
+            <GameReport game={game} analysis={analysis} opening={opening} />
+          )}
         </div>
 
         <div className="review-moves panel">
-          <MoveList reviews={reviews} current={current} onSelect={go} />
+          <MoveList reviews={reviews} opening={opening} current={current} onSelect={go} />
         </div>
       </div>
     </main>

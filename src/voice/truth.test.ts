@@ -106,6 +106,21 @@ describe('the opponent’s moves', () => {
     expect(all).not.toMatch(/trapped|nowhere safe|boxed in/);
   });
 
+  test('a queen hit in an ordinary knight trade is not trapped', async () => {
+    const { all } = await hear('opp', 'rnbqkb1r/pp1ppppp/8/2pnP3/8/2N2N2/PPPP1PPP/R1BQKB1R b KQkq - 3 4', 'Nxc3', { reply: 'd2c3' });
+    expect(all).not.toMatch(/trapped|nowhere safe|boxed in/);
+  });
+
+  // Positions from real games, each before the opponent's move.
+  test.each([
+    ['blocked', 'rnbqkb1r/pppppp1p/3n2p1/3P4/8/1P1B1N2/P1P2PPP/RNBQ1RK1 b kq - 0 7', 'Bg7', 'c2c3'],
+    ['protected', '1q4k1/p2n1r1p/1p2b1pB/2p2pQ1/2Pp4/P2P3P/1P3PP1/R4RK1 w - - 1 22', 'Rae1', 'f8f6'],
+    ['saved by hitting back at the attacker', 'rn1qkbnr/ppp1pppp/8/8/3Pb3/8/PPP1BPPP/R1BQK1NR b KQkq - 1 5', 'Bxg2', 'e2f3'],
+  ])('a piece that can be %s is not trapped', async (_, fen, san, reply) => {
+    const { all } = await hear('opp', fen, san, { reply });
+    expect(all).not.toMatch(/trapped|nowhere safe|boxed in/);
+  });
+
   test('a mate on the first rank is only a back-rank mate when the king is there', async () => {
     const { all } = await hear('opp', '8/6p1/8/p2k1n2/1b3Pb1/8/P6K/3r4 b - - 5 40', 'Bf3');
     expect(all).toMatch(/mate/i);

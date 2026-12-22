@@ -41,6 +41,17 @@ export const VERDICT_OPENERS: Record<OpponentVerdict, string[]> = {
   mistake: ["That's a mistake by your opponent. Pounce!", 'They just gave you a chance!', 'Your opponent went wrong here.'],
 };
 
+/** For book moves. They say a move is known, never that it's good or that leaving book is bad. */
+export const BOOK_OPENERS_MINE = ['A known opening move.', 'Straight from the opening book.', "You're following a known opening."];
+export const BOOK_OPENERS_THEIRS = ['A known opening move from them.', 'Your opponent is following a known opening.', 'Still in the opening book.'];
+/** Added on the move that reaches a new name. */
+export const BOOK_NAMED = ["You're in {opening}.", 'This is {opening}.', 'The game is now in {opening}.'];
+
+/** "the Ruy Lopez" and "the King's Gambit", but "Anderssen's Opening": a person's name takes no "the". */
+export function theOpening(name: string): string {
+  return /^(?!(King|Queen|Bishop|Knight)'s)\S+'s /.test(name) ? name : `the ${name}`;
+}
+
 /** Instead of a "solid move" opener when they have a forced mate: that is no time to sound relaxed. */
 export const MATE_COMING_OPENERS = ['Be careful here.', 'This one is serious.', 'Your king is in trouble.'];
 /** The same, when mate is only threatened and can still be stopped. */

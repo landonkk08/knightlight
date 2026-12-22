@@ -3,13 +3,15 @@ import type { MoveReview } from '../../analysis/analyzeGame';
 import { formatClock } from '../../game/parseGame';
 import { coachReview } from '../../voice/coachReview';
 import { NO_BETTER_MOVE } from '../../analysis/types';
-import { GRADE_INFO, VERDICT_INFO } from '../grades';
+import type { OpeningMove } from '../../openings/openingView';
+import { BOOK_INFO, GRADE_INFO, VERDICT_INFO } from '../grades';
 import { EngineLine } from './EngineLine';
 import { moveLabel } from './moveText';
 
 type Props = {
-  review: MoveReview | null;
+  review: MoveReview;
   mine: boolean;
+  opening?: OpeningMove;
   /** Seeds the coach's choice of words, so a move always reads the same. */
   seed: string;
   showArrow: boolean;
@@ -25,24 +27,15 @@ function timeLine(r: MoveReview): string | null {
   return `${spent} spent · ${formatClock(clockAfter)} left`;
 }
 
-export function FeedbackBox({ review, mine, seed, showArrow, onToggleArrow, lineStep, onLineStep }: Props) {
-  const coach = useMemo(() => review && coachReview(review, seed), [review, seed]);
-
-  if (!review) {
-    return (
-      <section className="panel feedback" aria-label="Move feedback">
-        <p className="feedback-title">Start of game</p>
-        <p className="muted">Use → or the buttons below to step through the moves.</p>
-      </section>
-    );
-  }
+export function FeedbackBox({ review, mine, opening, seed, showArrow, onToggleArrow, lineStep, onLineStep }: Props) {
+  const coach = useMemo(() => coachReview(review, seed, opening), [review, seed, opening]);
 
   const time = timeLine(review);
   const coachText = coach && <p className="coach">{coach.lines.join(' ')}</p>;
 
   if (mine && review.grade) {
-    const info = GRADE_INFO[review.grade];
-    const better = !NO_BETTER_MOVE.includes(review.grade) && review.bestMoveSan;
+    const info = opening?.isBook ? BOOK_INFO : GRADE_INFO[review.grade];
+    const better = !opening?.isBook && !NO_BETTER_MOVE.includes(review.grade) && review.bestMoveSan;
     return (
       <section className="panel feedback" aria-label="Move feedback">
         <p className="feedback-title">
@@ -78,7 +71,7 @@ export function FeedbackBox({ review, mine, seed, showArrow, onToggleArrow, line
     );
   }
 
-  const verdict = review.opponentVerdict ? VERDICT_INFO[review.opponentVerdict] : null;
+  const verdict = opening?.isBook ? BOOK_INFO : review.opponentVerdict ? VERDICT_INFO[review.opponentVerdict] : null;
   return (
     <section className="panel feedback" aria-label="Move feedback">
       <p className="feedback-title">

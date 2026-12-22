@@ -78,8 +78,16 @@ export function opponentFacts(ply: Ply, forcedMate?: MoveReview['forcedMate'], b
     return !!was && was.color === owner && was.type === p.type && isInDanger(before, p.square, owner);
   };
 
+  // The best reply goes after the attacker instead of moving the piece: it isn't simply lost.
+  const hitsBack = (p: PieceRef) => {
+    if (!bestReplyUci) return false;
+    const attackers = after.attackers(p.square, mover);
+    const reply = new Chess(ply.fenAfter);
+    reply.move({ from: bestReplyUci.slice(0, 2), to: bestReplyUci.slice(2, 4), promotion: bestReplyUci[4] });
+    return attackers.some((sq) => reply.get(sq)?.color !== mover || isInDanger(reply, sq, mover));
+  };
   for (const p of findTrapped(after, owner).sort(byValueDesc)) {
-    if (named.has(p.square) || wasInDanger(p)) continue;
+    if (named.has(p.square) || wasInDanger(p) || hitsBack(p)) continue;
     out.push({ kind: 'trapped', piece: p });
     name(p);
     break;
