@@ -28,6 +28,14 @@ describe('UsernameScreen', () => {
     expect(screen.getByRole('button', { name: 'Show my games' })).toBeDisabled();
   });
 
+  test('credits Stockfish with its license and source code', () => {
+    render(<UsernameScreen onSubmit={vi.fn()} />);
+    expect(screen.getByText(/analyzed on your own device/)).toHaveTextContent('GPL-3.0');
+    expect(screen.getByRole('link', { name: 'Stockfish license' })).toHaveAttribute('href', expect.stringMatching(/engine\/COPYING\.txt$/));
+    expect(screen.getByRole('link', { name: 'Stockfish source code' })).toHaveAttribute('href', 'https://github.com/nmrugg/stockfish.js');
+    expect(screen.getByRole('link', { name: 'Other licenses' })).toHaveAttribute('href', expect.stringMatching(/licenses\.txt$/));
+  });
+
   test('shows an error message', () => {
     render(<UsernameScreen onSubmit={vi.fn()} error="We couldn't find that chess.com username." />);
     expect(screen.getByRole('alert')).toHaveTextContent("We couldn't find that chess.com username.");

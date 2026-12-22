@@ -3,7 +3,7 @@ import { createStockfish } from './engine';
 type Behaviour = 'normal' | 'crashOnGo' | 'silentOnGo' | 'silentAtStart';
 
 let sent: string[] = [];
-let workers: { terminated: boolean }[] = [];
+let workers: { terminated: boolean; url: string }[] = [];
 
 /** Minimal stand-in for the Stockfish worker. */
 function installFakeWorker(behaviour: Behaviour) {
@@ -91,4 +91,13 @@ test('with the game so far, the engine gets the moves instead of a bare position
   expect(sent).toContain(`position fen ${START} moves g1f3 g8f6`);
   await engine.analyze(START, { startFen: START, moves: [] });
   expect(sent).toContain(`position fen ${START}`);
+});
+
+test('loads the engine from under the site’s own address, not the domain root', async () => {
+  vi.stubEnv('BASE_URL', '/chess-review-app/');
+  installFakeWorker('normal');
+  const engine = await createStockfish();
+  expect(workers[0].url).toBe('/chess-review-app/engine/stockfish.js');
+  engine.terminate();
+  vi.unstubAllEnvs();
 });

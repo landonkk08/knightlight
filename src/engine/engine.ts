@@ -23,7 +23,7 @@ const STARTUP_LIMIT_MS = 20_000;
 /** Starts Stockfish in a Web Worker and resolves once it is ready for positions. */
 export function createStockfish(opts: StockfishOptions = {}): Promise<Engine> {
   const movetimeMs = opts.movetimeMs ?? 400;
-  const worker = new Worker(opts.workerUrl ?? '/engine/stockfish.js');
+  const worker = new Worker(opts.workerUrl ?? `${import.meta.env.BASE_URL}engine/stockfish.js`);
   let listener: ((line: string) => void) | null = null;
   let terminated = false;
   let ready = false;

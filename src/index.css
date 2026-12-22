@@ -71,6 +71,9 @@ button.brand { cursor: pointer; }
 .stack { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
 .muted { color: var(--muted); }
 .error { color: var(--danger); margin: 0; }
+.credits { margin-top: 48px; font-size: 0.85rem; }
+.credits p { margin: 0 0 8px; }
+.credits a { color: inherit; }
 
 .input {
   padding: 10px 12px; min-height: 44px;

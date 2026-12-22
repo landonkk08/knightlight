@@ -33,6 +33,15 @@ export function UsernameScreen({ onSubmit, error }: { onSubmit: (username: strin
           Show my games
         </button>
       </form>
+      <footer className="credits muted">
+        <p>Your games are analyzed on your own device by Stockfish.js 19, which is free software under the GPL-3.0 license.</p>
+        <p>
+          <a href={`${import.meta.env.BASE_URL}engine/COPYING.txt`}>Stockfish license</a>{' · '}
+          <a href="https://github.com/nmrugg/stockfish.js">Stockfish source code</a>{' · '}
+          <a href={`${import.meta.env.BASE_URL}licenses.txt`}>Other licenses</a>
+        </p>
+        <p>Not affiliated with chess.com.</p>
+      </footer>
     </main>
   );
 }

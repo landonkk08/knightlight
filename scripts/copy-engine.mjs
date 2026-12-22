@@ -1,5 +1,5 @@
 // Copies the single-threaded "lite" Stockfish build from node_modules into
-// public/engine/ so Vite serves it at /engine/stockfish.js (+ .wasm).
+// public/engine/ so Vite serves it at engine/stockfish.js (+ .wasm), along with its license.
 import { copyFileSync, mkdirSync, readdirSync, statSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -27,4 +27,5 @@ const outDir = join(root, 'public', 'engine');
 mkdirSync(outDir, { recursive: true });
 copyFileSync(js, join(outDir, 'stockfish.js'));
 copyFileSync(wasm, join(outDir, 'stockfish.wasm'));
+copyFileSync(join(pkgDir, 'Copying.txt'), join(outDir, 'COPYING.txt'));
 console.log(`copy-engine: copied ${js} (+ .wasm) to public/engine/`);
