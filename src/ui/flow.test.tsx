@@ -132,6 +132,19 @@ describe('App', () => {
     expect(screen.getByLabelText('chess.com username')).toBeInTheDocument();
   });
 
+  test('an unknown username never flashes a message about older games', async () => {
+    stubFetch(404);
+    render(<App />);
+    const seen: string[] = [];
+    const watcher = new MutationObserver(() => seen.push(document.body.textContent ?? ''));
+    watcher.observe(document.body, { childList: true, subtree: true, characterData: true });
+    await userEvent.type(screen.getByLabelText('chess.com username'), 'nobodyhere');
+    await userEvent.click(screen.getByRole('button', { name: 'Show my games' }));
+    await screen.findByText("We couldn't find that chess.com username.");
+    watcher.disconnect();
+    expect(seen.join(' ')).not.toMatch(/older games/);
+  });
+
   test('a network failure offers a retry', async () => {
     stubFetch(500);
     render(<App />);

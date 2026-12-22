@@ -32,6 +32,9 @@ function Session({ username, onChangeUser, onNotFound }: { username: string; onC
     if (recent.status === 'error' && recent.error === 'notFound') onNotFound();
   }, [recent.status, recent.error, onNotFound]);
 
+  // On its way back to the username screen: don't flash a list error first.
+  if (recent.error === 'notFound') return null;
+
   const crumbs = view.name === 'list' ? [username] : [username, `vs ${view.game.opponent}`];
   return (
     <>
